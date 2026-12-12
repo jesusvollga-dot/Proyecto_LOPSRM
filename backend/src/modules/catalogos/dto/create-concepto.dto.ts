@@ -47,19 +47,19 @@ export class CreateConceptoDto {
 
   @ApiProperty({
     example: 'PREL-01.01-001',
-    description: 'Identificador único del concepto en el catálogo (HU-016)',
+    description: 'Identificador único del concepto en el catálogo',
     maxLength: 50,
   })
-  @IsNotEmpty({ message: 'La clave de concepto es obligatoria y debe ser única (HU-016)' })
+  @IsNotEmpty({ message: 'La clave de concepto es obligatoria y debe ser única' })
   @IsString({ message: 'La clave de concepto debe ser texto' })
   @MaxLength(50, { message: 'La clave no puede exceder 50 caracteres' })
   clave_concepto: string;
 
   @ApiProperty({
     example: 'Trazo y nivelación para desplante de estructuras con equipo topográfico de precisión',
-    description: 'Descripción detallada de especificaciones y alcance del concepto (HU-017)',
+    description: 'Descripción detallada de especificaciones y alcance del concepto',
   })
-  @IsNotEmpty({ message: 'La descripción del concepto es obligatoria (HU-017)' })
+  @IsNotEmpty({ message: 'La descripción del concepto es obligatoria' })
   @IsString({ message: 'La descripción debe ser texto' })
   descripcion: string;
 
@@ -68,14 +68,14 @@ export class CreateConceptoDto {
     description: 'Unidad de medida (m, m2, m3, kg, ton, pza, lote, jor)',
     maxLength: 20,
   })
-  @IsNotEmpty({ message: 'La unidad de medida es obligatoria (HU-017)' })
+  @IsNotEmpty({ message: 'La unidad de medida es obligatoria' })
   @IsString({ message: 'La unidad de medida debe ser texto' })
   @MaxLength(20)
   unidad_medida: string;
 
   @ApiProperty({
     example: 1500.5,
-    description: 'Cantidad total programada a ejecutar (HU-017)',
+    description: 'Cantidad total programada a ejecutar',
     minimum: 0,
   })
   @IsNotEmpty({ message: 'La cantidad es obligatoria' })

@@ -3,7 +3,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateCatalogoModificadoDto {
   @ApiPropertyOptional({
-    description: 'ID del convenio modificatorio asociado que autoriza las modificaciones de volumen (HU-027, HU-029)',
+    description: 'ID del convenio modificatorio asociado que autoriza las modificaciones de volumen',
     example: 1,
   })
   @IsOptional()

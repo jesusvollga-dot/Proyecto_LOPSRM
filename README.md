@@ -2,8 +2,8 @@
 
 Este repositorio contiene la estructura técnica, legal y operativa estandarizada para la formulación, licitación, contratación, ejecución y cierre de proyectos de obra pública en México, en estricto cumplimiento con:
 
-* **Ley:** [Ley de Obras Públicas y Servicios Relacionados con las Mismas (LOPSRM)](file:///home/bby_jss/Descargas/LOPSRM.pdf)
-* **Reglamento:** [Reglamento de la Ley de Obras Públicas y Servicios Relacionados con las Mismas (RLOPSRM)](file:///home/bby_jss/Descargas/Reg_LOPSRM.pdf)
+* **Ley:** Ley de Obras Públicas y Servicios Relacionados con las Mismas (LOPSRM)
+* **Reglamento:** Reglamento de la Ley de Obras Públicas y Servicios Relacionados con las Mismas (RLOPSRM)
 
 ---
 
@@ -38,7 +38,7 @@ Consulta las guías individuales en cada una de las 5 carpetas principales para 
 
 ## 🚀 Estado de Desarrollo de la Plataforma (Metodología SCRUM)
 
-El sistema de software implementa un ciclo de 10 Sprints bajo el marco de la LOPSRM / RLOPSRM. **Actualmente el proyecto abarca hasta el Sprint 7 completado al 100%:**
+El sistema de software implementa un ciclo de 10 Sprints bajo el marco de la LOPSRM / RLOPSRM. **Actualmente el proyecto abarca hasta el Sprint 8 completado al 100%:**
 
 | Sprint | Épica / Alcance | Historias de Usuario | Estatus | Entregables y Pruebas |
 | :--- | :--- | :--- | :---: | :--- |
@@ -49,26 +49,47 @@ El sistema de software implementa un ciclo de 10 Sprints bajo el marco de la LOP
 | **Sprint 5** | **Catálogos Modificados, Extraordinarios y Auditoría** | HU-027 a HU-033 | ✅ Concluido | Catálogo modificado versionado, conceptos extraordinarios, convenios de volumen (Art. 59 LOPSRM), trazabilidad de usuario/fecha y bitácora pericial inmutable. |
 | **Sprint 6** | **Reporte Diario de Supervisión y Bitácora** | HU-034 a HU-040 | ✅ Concluido | Bitácora de obra (Arts. 122 a 126 RLOPSRM), condiciones climáticas, checklists de seguridad y EPP, desglose de cuadrillas y maquinaria, evidencia fotográfica y avance acumulado no decreciente. |
 | **Sprint 7** | **Avance, Interferencias y Fotografías** | HU-041 a HU-046 | ✅ Concluido | Gestión de problemas/interferencias con mitigación y estatus, avance físico acumulado $0-100\%$, regla monotónica no decreciente ($Avance_t \ge Avance_{t-1}$), histórico cronológico con incremento diario ($\Delta\%$), evidencia estandarizada con regla de exactamente 6 fotografías y galería fotográfica pericial interactiva con zoom progresivo (81/81 pruebas backend y 22/22 pruebas frontend aprobadas). |
-| **Sprint 8** | **PDF Oficial de Supervisión y Repositorio Digital** | HU-047 a HU-053 | ⏳ Siguiente | Generación automática de reporte diario en PDF (< 3.0 s) y repositorio digital de expedientes. |
+| **Sprint 8** | **PDF Oficial de Supervisión y Repositorio Digital** | HU-047 a HU-053 | ✅ Concluido | Generación automática de reporte diario en PDF 1.4 (< 3.0 s) con formato oficial y bloque tripartita de firmas (Arts. 112, 113 y 115 RLOPSRM), restricción de carga externa de PDF/Word en bitácora y repositorio digital de expedientes por fases LOPSRM con integridad SHA-256 (94/94 pruebas backend y 29/29 pruebas frontend aprobadas). |
+| **Sprint 9** | **Retenciones, Dashboard Ejecutivo y Finiquito** | HU-062 a HU-070 | ⏳ Siguiente | Amortización de anticipo, retención 5 al millar, Dashboard Ejecutivo, Curva S y Acta de Finiquito. |
 
-### 🛠️ Puesta en Marcha y Ejecución de Pruebas
+### 🛠️ Guía de Puesta en Marcha para el Equipo (Clonación, Pruebas y Documentación)
 
-#### Backend (NestJS + TypeORM + PostgreSQL)
+#### 1. Clonar el repositorio y revisar ramas
+```bash
+git clone https://github.com/jesusvollga-dot/Proyecto_LOPSRM.git
+cd Proyecto_LOPSRM
+```
+- `main`: versión integrada y estable hasta el **Sprint 8**.
+- `sprint-2` a `sprint-8`: ramas históricas con las entregas por sprint.
+
+#### 2. Base de datos PostgreSQL y variables de entorno
+1. Crear la base de datos en PostgreSQL (por ejemplo `lopsrm_db`) y cargar el esquema oficial:
+```bash
+psql -U postgres -c "CREATE DATABASE lopsrm_db;"
+psql -U postgres -d lopsrm_db -f database/schema.sql
+```
+2. Copiar la plantilla de configuración en `backend/.env`:
+```bash
+cp backend/.env.example backend/.env
+```
+Ajustar `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE` y `JWT_SECRET` según tu entorno local.
+
+#### 3. Backend (NestJS + TypeORM + PostgreSQL)
 ```bash
 cd backend
 npm install
-npm run test     # Ejecución de 81 pruebas unitarias automatizadas (Vitest)
-npm run build    # Compilación de producción
-npm run start    # Inicio del servidor API en http://localhost:3000
+npm run test       # Ejecución de 94 pruebas unitarias automatizadas (10 suites, Vitest)
+npm run build      # Compilación de producción
+npm run start:dev  # Servidor API en http://localhost:3000/api/v1 (Swagger en /api/docs)
 ```
 
-#### Frontend (React 19 + Vite + Tailwind CSS)
+#### 4. Frontend (React 19 + Vite + Tailwind CSS)
 ```bash
 cd frontend
 npm install
-npm run test     # Ejecución de 22 pruebas de integración frontend (Vitest + RTL)
-npm run build    # Compilación de la SPA
-npm run dev      # Servidor de desarrollo en http://localhost:5173
+npm run test       # Ejecución de 29 pruebas de integración frontend (5 suites, Vitest + RTL)
+npm run build      # Compilación de la SPA (tsc -b && vite build)
+npm run dev        # Servidor de desarrollo en http://localhost:5173
 ```
 
 Documentación completa y formal de cada sprint disponible en los directorios:
@@ -78,4 +99,5 @@ Documentación completa y formal de cada sprint disponible en los directorios:
 - Sprint 5: [`05_Documentacion_Sprint_5/DOCUMENTO_ENTREGA_SPRINT_5.md`](./05_Documentacion_Sprint_5/DOCUMENTO_ENTREGA_SPRINT_5.md)
 - Sprint 6: [`06_Documentacion_Sprint_6/DOCUMENTO_ENTREGA_SPRINT_6.md`](./06_Documentacion_Sprint_6/DOCUMENTO_ENTREGA_SPRINT_6.md)
 - Sprint 7: [`07_Documentacion_Sprint_7/DOCUMENTO_ENTREGA_SPRINT_7.md`](./07_Documentacion_Sprint_7/DOCUMENTO_ENTREGA_SPRINT_7.md)
+- Sprint 8: [`08_Documentacion_Tecnica_Repositorio_Digital_y_PDF/DOCUMENTO_ENTREGA_REPOSITORIO_Y_PDF.md`](./08_Documentacion_Tecnica_Repositorio_Digital_y_PDF/DOCUMENTO_ENTREGA_REPOSITORIO_Y_PDF.md)
 

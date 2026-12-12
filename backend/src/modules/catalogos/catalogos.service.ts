@@ -165,7 +165,7 @@ export class CatalogosService {
 
     const saved = await this.partidaRepository.save(partida);
     this.logger.log(
-      `HU-014 — Partida '${saved.codigo_partida}' registrada en catálogo ${idCatalogo}`,
+      `Partida '${saved.codigo_partida}' registrada en catálogo ${idCatalogo}`,
     );
     return saved;
   }
@@ -223,7 +223,7 @@ export class CatalogosService {
 
     const saved = await this.subpartidaRepository.save(subpartida);
     this.logger.log(
-      `HU-015 — Subpartida '${saved.codigo_subpartida}' asociada a partida ${idPartida}`,
+      `Subpartida '${saved.codigo_subpartida}' asociada a partida ${idPartida}`,
     );
     return saved;
   }
@@ -252,7 +252,7 @@ export class CatalogosService {
     if (existente) {
       throw new ConflictException(
         `Ya existe un concepto con la clave '${dto.clave_concepto}' en este catálogo. ` +
-        `Cada concepto debe poseer un identificador único (HU-016).`,
+        `Cada concepto debe poseer un identificador único.`,
       );
     }
 
@@ -293,7 +293,7 @@ export class CatalogosService {
 
     const saved = await this.conceptoRepository.save(concepto);
     this.logger.log(
-      `HU-016/017 — Concepto '${saved.clave_concepto}' registrado en catálogo ${idCatalogo}`,
+      `Concepto '${saved.clave_concepto}' registrado en catálogo ${idCatalogo}`,
     );
 
     return this.conceptoRepository.findOneOrFail({
@@ -356,7 +356,7 @@ export class CatalogosService {
 
     const saved = await this.catalogoRepository.save(catalogo);
     this.logger.warn(
-      `HU-018 — Catálogo ${idCatalogo} BLOQUEADO por usuario ${idUsuario}. Motivo: ${dto.motivo ?? 'Sin observaciones'}`,
+      `Catálogo ${idCatalogo} BLOQUEADO por usuario ${idUsuario}. Motivo: ${dto.motivo ?? 'Sin observaciones'}`,
     );
     return saved;
   }
@@ -559,7 +559,7 @@ export class CatalogosService {
     }
 
     this.logger.log(
-      `HU-027 — Catálogo Modificado v${siguienteVersion} creado (ID: ${savedCatalogo.id_catalogo}) ` +
+      `Catálogo Modificado v${siguienteVersion} creado (ID: ${savedCatalogo.id_catalogo}) ` +
       `a partir de Catálogo Original ${catalogoOriginal.id_catalogo} sin alterarlo.`,
     );
 
@@ -578,7 +578,7 @@ export class CatalogosService {
         valor_nuevo: `Catálogo Modificado v${siguienteVersion}`,
         justificacion:
           dto.descripcion ??
-          'Creación de versión modificada para registrar ajustes de volumen autorizados (HU-027)',
+          'Creación de versión modificada para registrar ajustes de volumen autorizados',
         evento: 'CREACION_CATALOGO_MODIFICADO',
       });
     }
@@ -688,12 +688,12 @@ export class CatalogosService {
       valor_nuevo: `Clave: ${saved.clave_concepto} | Cantidad: ${saved.cantidad} | P.U: $${saved.costo_directo_unitario}`,
       justificacion:
         dto.justificacion ??
-        'Registro de concepto extraordinario no previsto en el proyecto original (HU-028)',
+        'Registro de concepto extraordinario no previsto en el proyecto original',
       evento: 'CONCEPTO_EXTRAORDINARIO',
     });
 
     this.logger.log(
-      `HU-028 — Concepto extraordinario '${saved.clave_concepto}' registrado con éxito en obra ${idObra}.`,
+      `Concepto extraordinario '${saved.clave_concepto}' registrado con éxito en obra ${idObra}.`,
     );
 
     return this.conceptoRepository.findOneOrFail({
@@ -777,7 +777,7 @@ export class CatalogosService {
     }
 
     this.logger.log(
-      `HU-029 — Convenio '${saved.numero_convenio}' (${saved.tipo_convenio}) registrado para obra ${idObra}`,
+      `Convenio '${saved.numero_convenio}' (${saved.tipo_convenio}) registrado para obra ${idObra}`,
     );
 
     return this.convenioRepository.findOneOrFail({
@@ -848,7 +848,7 @@ export class CatalogosService {
     if (catalogo.tipo_catalogo === 'ORIGINAL' && catalogo.estatus_aprobacion === 'BLOQUEADO') {
       throw new ForbiddenException(
         `El catálogo ORIGINAL está formalmente BLOQUEADO conforme al Art. 59 LOPSRM. ` +
-        `Para modificar cantidades, cree un catálogo MODIFICADO a partir del original (HU-027).`,
+        `Para modificar cantidades, cree un catálogo MODIFICADO a partir del original.`,
       );
     }
 
@@ -886,7 +886,7 @@ export class CatalogosService {
     });
 
     this.logger.log(
-      `HU-030/031 — Cantidad de concepto '${concepto.clave_concepto}' modificada ` +
+      `Cantidad de concepto '${concepto.clave_concepto}' modificada ` +
       `de ${cantidadAnterior} a ${cantidadNueva} por usuario ${idUsuario}. Justificación: ${dto.justificacion}`,
     );
 
@@ -1005,7 +1005,7 @@ export class CatalogosService {
     if (catalogo.estatus_aprobacion === 'BLOQUEADO') {
       throw new ForbiddenException(
         `El catálogo ${idCatalogo} se encuentra BLOQUEADO desde ${catalogo.fecha_bloqueo?.toISOString()}. ` +
-        `No se permiten modificaciones directas al catálogo original (HU-019). ` +
+        `No se permiten modificaciones directas al catálogo original. ` +
         `Para cambios posteriores, genere un catálogo de tipo MODIFICADO o EXTRAORDINARIO.`,
       );
     }

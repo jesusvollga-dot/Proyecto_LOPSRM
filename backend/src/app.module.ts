@@ -21,6 +21,8 @@ import { ReportesModule } from './modules/reportes/reportes.module.js';
 import { ReporteDiario } from './modules/reportes/entities/reporte-diario.entity.js';
 import { FotoReporte } from './modules/reportes/entities/foto-reporte.entity.js';
 import { IncidenciaReporte } from './modules/reportes/entities/incidencia-reporte.entity.js';
+import { RepositorioModule } from './modules/repositorio/repositorio.module.js';
+import { DocumentoRepositorio } from './modules/repositorio/entities/documento-repositorio.entity.js';
 
 @Module({
   imports: [
@@ -52,6 +54,7 @@ import { IncidenciaReporte } from './modules/reportes/entities/incidencia-report
           ReporteDiario,
           FotoReporte,
           IncidenciaReporte,
+          DocumentoRepositorio,
         ],
         autoLoadEntities: true,
         synchronize: false, // Desactivado para respetar schema.sql formal
@@ -62,6 +65,7 @@ import { IncidenciaReporte } from './modules/reportes/entities/incidencia-report
     ObrasModule,
     CatalogosModule,
     ReportesModule,
+    RepositorioModule,
   ],
   controllers: [AppController],
   providers: [AppService],

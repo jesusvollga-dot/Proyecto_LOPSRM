@@ -75,7 +75,7 @@ export class UsersController {
   @Post()
   @Roles(RoleEnum.ADMINISTRADOR)
   @ApiOperation({
-    summary: 'Crear usuario directamente por el Administrador (US-02)',
+    summary: 'Crear usuario directamente por el Administrador',
     description: 'Permite al administrador dar de alta un usuario ya activo con rol asignado.',
   })
   @ApiResponse({ status: 201, description: 'Usuario creado exitosamente' })
@@ -86,7 +86,7 @@ export class UsersController {
   @Patch(':id/role')
   @Roles(RoleEnum.ADMINISTRADOR)
   @ApiOperation({
-    summary: 'Asignar o modificar rol de un usuario (RF-02 / US-02)',
+    summary: 'Asignar o modificar rol de un usuario',
     description: 'Permite al Administrador asignar uno de los 5 roles y activar la cuenta.',
   })
   @ApiResponse({ status: 200, description: 'Rol asignado exitosamente' })
@@ -100,7 +100,7 @@ export class UsersController {
   @Patch(':id/status')
   @Roles(RoleEnum.ADMINISTRADOR)
   @ApiOperation({
-    summary: 'Activar o suspender cuenta de usuario (Soft Delete / RF-20)',
+    summary: 'Activar o suspender cuenta de usuario (Borrado Lógico)',
     description: 'Permite habilitar o deshabilitar el acceso al sistema sin eliminar registros históricos.',
   })
   @ApiResponse({ status: 200, description: 'Estado del usuario actualizado' })

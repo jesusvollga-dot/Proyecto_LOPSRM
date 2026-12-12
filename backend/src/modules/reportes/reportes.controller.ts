@@ -11,7 +11,9 @@ import {
   UseInterceptors,
   UploadedFile,
   BadRequestException,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { extname, join } from 'node:path';
 import * as fs from 'node:fs';
@@ -32,7 +34,7 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { RoleEnum } from '../../common/enums/role.enum.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 
-@ApiTags('Reporte Diario de Supervisión y Bitácora (Sprint 6)')
+@ApiTags('Reporte Diario de Supervisión y Bitácora')
 @ApiBearerAuth('JWT-auth')
 @Controller('reportes')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -48,13 +50,13 @@ export class ReportesController {
   )
   @UseInterceptors(
     FileInterceptor('archivo', {
-      limits: { fileSize: 30 * 1024 * 1024 }, // 30 MB
+      limits: { fileSize: 15 * 1024 * 1024 }, // 15 MB por fotografía
     }),
   )
   @ApiOperation({
-    summary: 'Subir evidencia fotográfica, reporte PDF o documento Word',
+    summary: 'Subir evidencia fotográfica de campo (exclusivamente imágenes)',
     description:
-      'Permite subir archivos en formatos de imagen (JPG, PNG, WEBP, GIF), documentos PDF y archivos Word (.docx, .doc) para asociar a los reportes de supervisión.',
+      'Permite subir archivos de imagen (JPG, JPEG, PNG, WEBP, GIF, BMP) para asociar las 6 fotografías reglamentarias a los reportes diarios. No se admite carga externa de reportes en PDF.',
   })
   async subirEvidencia(@UploadedFile() file: any) {
     if (!file) {
@@ -62,21 +64,17 @@ export class ReportesController {
     }
 
     const ext = extname(file.originalname).toLowerCase();
-    const extensionesPermitidas = [
-      '.jpg',
-      '.jpeg',
-      '.png',
-      '.webp',
-      '.gif',
-      '.bmp',
-      '.pdf',
-      '.docx',
-      '.doc',
-    ];
+    if (ext === '.pdf' || ext === '.docx' || ext === '.doc') {
+      throw new BadRequestException(
+        'No se permite subir reportes diarios externos en PDF ni documentos de texto en la bitácora. Adjunte únicamente fotografías de evidencia y utilice la plantilla PDF oficial generada automáticamente por el sistema.',
+      );
+    }
+
+    const extensionesPermitidas = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'];
 
     if (!extensionesPermitidas.includes(ext)) {
       throw new BadRequestException(
-        `Formato no permitido (${ext}). Se admiten imágenes (JPG, PNG, WEBP, GIF), documentos PDF y Word (.docx, .doc).`,
+        `Formato no permitido (${ext}). En el reporte diario únicamente se admiten fotografías de evidencia (JPG, JPEG, PNG, WEBP, GIF, BMP).`,
       );
     }
 
@@ -90,14 +88,10 @@ export class ReportesController {
 
     fs.writeFileSync(rutaDestino, file.buffer);
 
-    let tipo = 'image';
-    if (ext === '.pdf') tipo = 'pdf';
-    else if (ext === '.docx' || ext === '.doc') tipo = 'doc';
-
     return {
       url_archivo: `/uploads/evidencias/${nombreSeguro}`,
       nombre_original: file.originalname,
-      tipo_archivo: tipo,
+      tipo_archivo: 'image',
       mimetype: file.mimetype,
       tamano: file.size,
     };
@@ -106,7 +100,7 @@ export class ReportesController {
   @Post()
   @Roles(RoleEnum.SUPERVISOR, RoleEnum.ADMINISTRADOR)
   @ApiOperation({
-    summary: 'Registrar reporte diario de supervisión (HU-034 a HU-039)',
+    summary: 'Registrar reporte diario de supervisión',
     description:
       'Permite al Supervisor registrar el reporte de obra documentando actividades, clima, seguridad, EPP, cuadrillas y maquinaria.',
   })
@@ -125,7 +119,7 @@ export class ReportesController {
     RoleEnum.DIRECTOR,
   )
   @ApiOperation({
-    summary: 'Consultar bitácora diaria de obra (HU-040)',
+    summary: 'Consultar bitácora diaria de obra',
     description:
       'Permite a Supervisor, Residente y Administrador consultar los reportes diarios con filtros por obra, fecha y clima.',
   })
@@ -145,7 +139,7 @@ export class ReportesController {
     RoleEnum.DIRECTOR,
   )
   @ApiOperation({
-    summary: 'Consultar bitácora diaria de una obra específica (HU-040)',
+    summary: 'Consultar bitácora diaria de una obra específica',
   })
   @ApiParam({ name: 'idObra', description: 'ID de la obra' })
   @ApiResponse({ status: 200, description: 'Reportes diarios de la obra' })
@@ -183,7 +177,7 @@ export class ReportesController {
     RoleEnum.DIRECTOR,
   )
   @ApiOperation({
-    summary: 'Obtener el detalle pericial de un reporte diario por ID (HU-040)',
+    summary: 'Obtener el detalle pericial de un reporte diario por ID',
   })
   @ApiParam({ name: 'id', description: 'ID del reporte' })
   @ApiResponse({ status: 200, description: 'Detalle del reporte' })
@@ -200,7 +194,7 @@ export class ReportesController {
     RoleEnum.DIRECTOR,
   )
   @ApiOperation({
-    summary: 'Consultar histórico de avance físico acumulado de una obra (HU-042, HU-043)',
+    summary: 'Consultar histórico de avance físico acumulado de una obra',
   })
   @ApiParam({ name: 'idObra', description: 'ID de la obra' })
   async obtenerHistoricoAvance(@Param('idObra', ParseIntPipe) idObra: number) {
@@ -215,7 +209,7 @@ export class ReportesController {
     RoleEnum.DIRECTOR,
   )
   @ApiOperation({
-    summary: 'Consultar problemas e interferencias de la obra (HU-041)',
+    summary: 'Consultar problemas e interferencias de la obra',
   })
   @ApiParam({ name: 'idObra', description: 'ID de la obra' })
   async obtenerIncidenciasObra(@Param('idObra', ParseIntPipe) idObra: number) {
@@ -229,7 +223,7 @@ export class ReportesController {
     RoleEnum.ADMINISTRADOR,
   )
   @ApiOperation({
-    summary: 'Actualizar estatus o solución de una incidencia (HU-041)',
+    summary: 'Actualizar estatus o solución de una incidencia',
   })
   @ApiParam({ name: 'id', description: 'ID de la incidencia' })
   async resolverIncidencia(
@@ -247,7 +241,7 @@ export class ReportesController {
     RoleEnum.DIRECTOR,
   )
   @ApiOperation({
-    summary: 'Visualizar galería fotográfica de avance de la obra (HU-046)',
+    summary: 'Visualizar galería fotográfica de avance de la obra',
   })
   @ApiParam({ name: 'idObra', description: 'ID de la obra' })
   async obtenerGaleriaObra(
@@ -258,5 +252,81 @@ export class ReportesController {
       idObra,
       idReporte ? Number(idReporte) : undefined,
     );
+  }
+
+  @Get(':id/pdf')
+  @Roles(
+    RoleEnum.SUPERVISOR,
+    RoleEnum.RESIDENTE,
+    RoleEnum.SUPERINTENDENTE,
+    RoleEnum.ADMINISTRADOR,
+    RoleEnum.DIRECTOR,
+  )
+  @ApiOperation({
+    summary: 'Generar y descargar reporte diario en PDF formal',
+    description:
+      'Compila y entrega el documento PDF oficial en menos de 3.0 segundos con encabezados y firmas.',
+  })
+  @ApiParam({ name: 'id', description: 'ID del reporte diario' })
+  async descargarReportePdf(
+    @Param('id', ParseIntPipe) id: number,
+    @Res() res: Response,
+  ) {
+    const pdfResult = await this.reportesService.generarReportePdf(id);
+
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${pdfResult.nombreArchivo}"`,
+      'Content-Length': pdfResult.tamanoBytes,
+      'Server-Timing': `pdf_gen;dur=${pdfResult.tiempoGeneracionMs}`,
+      'X-Generation-Time-Ms': String(pdfResult.tiempoGeneracionMs),
+      'X-Meets-Performance-Goal': String(pdfResult.cumpleObjetivo3s),
+    });
+
+    res.end(pdfResult.buffer);
+  }
+
+  @Get(':id/pdf/metadatos')
+  @Roles(
+    RoleEnum.SUPERVISOR,
+    RoleEnum.RESIDENTE,
+    RoleEnum.SUPERINTENDENTE,
+    RoleEnum.ADMINISTRADOR,
+    RoleEnum.DIRECTOR,
+  )
+  @ApiOperation({
+    summary: 'Consultar metadatos y tiempo de compilación del PDF',
+    description: 'Verifica el cumplimiento del objetivo de rendimiento (< 3.0 segundos).',
+  })
+  @ApiParam({ name: 'id', description: 'ID del reporte diario' })
+  async obtenerMetadatosPdf(@Param('id', ParseIntPipe) id: number) {
+    const pdfResult = await this.reportesService.generarReportePdf(id);
+    return {
+      id_reporte: id,
+      nombre_archivo: pdfResult.nombreArchivo,
+      tiempo_generacion_ms: pdfResult.tiempoGeneracionMs,
+      cumple_objetivo_3s: pdfResult.cumpleObjetivo3s,
+      tamano_bytes: pdfResult.tamanoBytes,
+      formato_oficial: true,
+      articulos_normativa: ['Art. 112 RLOPSRM', 'Art. 113 RLOPSRM', 'Art. 115 RLOPSRM'],
+    };
+  }
+
+  @Get(':id/pdf/datos-oficiales')
+  @Roles(
+    RoleEnum.SUPERVISOR,
+    RoleEnum.RESIDENTE,
+    RoleEnum.SUPERINTENDENTE,
+    RoleEnum.ADMINISTRADOR,
+    RoleEnum.DIRECTOR,
+  )
+  @ApiOperation({
+    summary: 'Consultar formato oficial estructurado para firma y formalización',
+    description:
+      'Retorna el expediente completo de la jornada con campos de firma para Residente, Superintendente y Supervisor.',
+  })
+  @ApiParam({ name: 'id', description: 'ID del reporte diario' })
+  async obtenerDatosOficialesFirma(@Param('id', ParseIntPipe) id: number) {
+    return this.reportesService.obtenerDatosOficialesFirma(id);
   }
 }
