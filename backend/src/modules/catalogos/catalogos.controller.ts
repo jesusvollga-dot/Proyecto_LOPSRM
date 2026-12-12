@@ -34,7 +34,7 @@ import { RoleEnum } from '../../common/enums/role.enum.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { User } from '../users/entities/user.entity.js';
 
-@ApiTags('Catálogos de Conceptos, Modificados, Extraordinarios y Auditoría (Sprint 3 y Sprint 5)')
+@ApiTags('Catálogos de Conceptos, Modificados, Extraordinarios y Auditoría')
 @ApiBearerAuth('JWT-auth')
 @Controller('catalogos')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -48,7 +48,7 @@ export class CatalogosController {
   @Post('obra/:idObra')
   @Roles(RoleEnum.SUPERINTENDENTE, RoleEnum.ADMINISTRADOR)
   @ApiOperation({
-    summary: 'Crear catálogo ORIGINAL para una obra (Sprint 3)',
+    summary: 'Crear catálogo ORIGINAL para una obra',
     description:
       'Inicializa un catálogo de tipo ORIGINAL en estado BORRADOR para la obra especificada. Solo puede existir uno activo por obra.',
   })
@@ -82,7 +82,7 @@ export class CatalogosController {
 
   @Get('obra/:idObra/todos')
   @ApiOperation({
-    summary: 'HU-027 / HU-033: Listar todos los catálogos de una obra',
+    summary: 'Listar todos los catálogos de una obra',
     description: 'Devuelve todos los catálogos (Original, Modificados y Extraordinarios) registrados para la obra.',
   })
   @ApiResponse({ status: 200, description: 'Listado de catálogos de la obra' })
@@ -97,7 +97,7 @@ export class CatalogosController {
   @Post(':idCatalogo/partidas')
   @Roles(RoleEnum.SUPERINTENDENTE, RoleEnum.ADMINISTRADOR)
   @ApiOperation({
-    summary: 'HU-014: Registrar una partida en el catálogo',
+    summary: 'Registrar una partida en el catálogo',
   })
   @ApiResponse({ status: 201, description: 'Partida registrada exitosamente' })
   @ApiResponse({ status: 403, description: 'Catálogo bloqueado — no se permiten cambios' })
@@ -125,7 +125,7 @@ export class CatalogosController {
   @Post(':idCatalogo/partidas/:idPartida/subpartidas')
   @Roles(RoleEnum.SUPERINTENDENTE, RoleEnum.ADMINISTRADOR)
   @ApiOperation({
-    summary: 'HU-015: Registrar una subpartida asociada a una partida',
+    summary: 'Registrar una subpartida asociada a una partida',
   })
   @ApiResponse({ status: 201, description: 'Subpartida registrada y asociada a la partida' })
   @ApiResponse({ status: 403, description: 'Catálogo bloqueado — no se permiten cambios' })
@@ -155,7 +155,7 @@ export class CatalogosController {
   @Post(':idCatalogo/conceptos')
   @Roles(RoleEnum.SUPERINTENDENTE, RoleEnum.ADMINISTRADOR)
   @ApiOperation({
-    summary: 'HU-016/017: Registrar concepto con ID único y datos completos',
+    summary: 'Registrar concepto con ID único y datos completos',
   })
   @ApiResponse({ status: 201, description: 'Concepto registrado con importe calculado' })
   @ApiResponse({ status: 403, description: 'Catálogo bloqueado — no se permiten cambios' })
@@ -195,7 +195,7 @@ export class CatalogosController {
     summary: 'Actualizar un concepto (solo si el catálogo NO está bloqueado)',
   })
   @ApiResponse({ status: 200, description: 'Concepto actualizado con importe recalculado' })
-  @ApiResponse({ status: 403, description: 'Catálogo BLOQUEADO — modificaciones prohibidas (HU-019)' })
+  @ApiResponse({ status: 403, description: 'Catálogo BLOQUEADO — modificaciones prohibidas' })
   @ApiResponse({ status: 404, description: 'Concepto no encontrado' })
   async actualizarConcepto(
     @Param('idCatalogo', ParseIntPipe) idCatalogo: number,
@@ -217,7 +217,7 @@ export class CatalogosController {
     summary: 'Desactivar concepto (soft-delete) — solo si catálogo no bloqueado',
   })
   @ApiResponse({ status: 200, description: 'Concepto desactivado (borrado lógico)' })
-  @ApiResponse({ status: 403, description: 'Catálogo BLOQUEADO — modificaciones prohibidas (HU-019)' })
+  @ApiResponse({ status: 403, description: 'Catálogo BLOQUEADO — modificaciones prohibidas' })
   async desactivarConcepto(
     @Param('idCatalogo', ParseIntPipe) idCatalogo: number,
     @Param('idConcepto', ParseIntPipe) idConcepto: number,
@@ -232,7 +232,7 @@ export class CatalogosController {
   @Patch(':idCatalogo/bloquear')
   @Roles(RoleEnum.SUPERINTENDENTE, RoleEnum.ADMINISTRADOR)
   @ApiOperation({
-    summary: 'HU-018: Bloquear el catálogo original después de su captura',
+    summary: 'Bloquear el catálogo original después de su captura',
   })
   @ApiResponse({ status: 200, description: 'Catálogo bloqueado exitosamente' })
   @ApiResponse({ status: 400, description: 'El catálogo ya está bloqueado o está vacío' })
@@ -255,9 +255,9 @@ export class CatalogosController {
   @Post('obra/:idObra/modificado')
   @Roles(RoleEnum.SUPERINTENDENTE, RoleEnum.ADMINISTRADOR)
   @ApiOperation({
-    summary: 'HU-027: Crear catálogo modificado a partir del original',
+    summary: 'Crear catálogo modificado a partir del original',
     description:
-      'Como Superintendente quiero crear un catálogo modificado mediante un formulario para registrar los cambios de cantidades autorizados para la obra sin alterar el original.',
+      'Permite al Superintendente crear un catálogo modificado para registrar los cambios de cantidades autorizados para la obra sin alterar el original.',
   })
   @ApiResponse({ status: 201, description: 'Catálogo modificado creado clonando estructura base' })
   @ApiResponse({ status: 400, description: 'La obra no cuenta con un catálogo original previo' })
@@ -276,9 +276,9 @@ export class CatalogosController {
   @Post('obra/:idObra/extraordinarios')
   @Roles(RoleEnum.SUPERINTENDENTE, RoleEnum.ADMINISTRADOR)
   @ApiOperation({
-    summary: 'HU-028: Registrar conceptos extraordinarios',
+    summary: 'Registrar conceptos extraordinarios',
     description:
-      'Como Superintendente quiero registrar conceptos extraordinarios para incorporar trabajos no contemplados en el catálogo original.',
+      'Permite al Superintendente registrar conceptos extraordinarios para incorporar trabajos no contemplados en el catálogo original.',
   })
   @ApiResponse({ status: 201, description: 'Concepto extraordinario registrado con éxito' })
   @ApiResponse({ status: 409, description: 'Clave de concepto extraordinario duplicada' })
@@ -297,9 +297,9 @@ export class CatalogosController {
   @Post('obra/:idObra/convenios')
   @Roles(RoleEnum.SUPERVISOR, RoleEnum.RESIDENTE, RoleEnum.ADMINISTRADOR)
   @ApiOperation({
-    summary: 'HU-029: Registrar convenios relacionados con volumen',
+    summary: 'Registrar convenios relacionados con volumen',
     description:
-      'Como Supervisor, Residente o Administrador quiero registrar convenios relacionados con modificaciones de volumen.',
+      'Permite registrar convenios modificatorios relacionados con ajustes de volumen o plazo.',
   })
   @ApiResponse({ status: 201, description: 'Convenio de volumen registrado exitosamente' })
   @ApiResponse({ status: 409, description: 'Número de convenio duplicado' })
@@ -313,9 +313,9 @@ export class CatalogosController {
 
   @Get('obra/:idObra/convenios')
   @ApiOperation({
-    summary: 'HU-029: Consultar convenios de volumen de la obra',
+    summary: 'Consultar convenios de volumen de la obra',
     description:
-      'Como Supervisor, Residente o Administrador quiero consultar convenios relacionados con modificaciones de volumen para mantener actualizada la información.',
+      'Consulta los convenios relacionados con modificaciones de volumen de la obra.',
   })
   @ApiResponse({ status: 200, description: 'Listado de convenios de la obra' })
   async listarConveniosPorObra(@Param('idObra', ParseIntPipe) idObra: number) {
@@ -324,7 +324,7 @@ export class CatalogosController {
 
   @Get('convenios/:idConvenio')
   @ApiOperation({
-    summary: 'HU-029: Consultar detalle de un convenio individual',
+    summary: 'Consultar detalle de un convenio individual',
   })
   @ApiResponse({ status: 200, description: 'Detalle del convenio' })
   @ApiResponse({ status: 404, description: 'Convenio no encontrado' })
@@ -339,9 +339,9 @@ export class CatalogosController {
   @Patch(':idCatalogo/conceptos/:idConcepto/cantidad')
   @Roles(RoleEnum.SUPERINTENDENTE, RoleEnum.ADMINISTRADOR)
   @ApiOperation({
-    summary: 'HU-030/031/033: Modificar cantidad de un concepto con auditoría pericial',
+    summary: 'Modificar cantidad de un concepto con auditoría pericial',
     description:
-      'Modifica la cantidad autorizada de un concepto registrando usuario responsable (HU-030), timestamp automático (HU-031), valor anterior y nuevo, y preservando trazabilidad completa (HU-033).',
+      'Modifica la cantidad autorizada de un concepto registrando usuario responsable, fecha y hora automática, valor anterior y nuevo, preservando trazabilidad completa.',
   })
   @ApiResponse({ status: 200, description: 'Cantidad actualizada con registro inmutable en auditoría' })
   @ApiResponse({ status: 403, description: 'Prohibido modificar catálogo original bloqueado' })
@@ -366,9 +366,9 @@ export class CatalogosController {
   @Get(':idCatalogo/historial')
   @Roles(RoleEnum.SUPERVISOR, RoleEnum.RESIDENTE, RoleEnum.ADMINISTRADOR, RoleEnum.DIRECTOR)
   @ApiOperation({
-    summary: 'HU-032: Consultar historial de modificaciones de un catálogo',
+    summary: 'Consultar historial de modificaciones de un catálogo',
     description:
-      'Como Supervisor, Residente o Administrador quiero consultar el historial de modificaciones para conocer quién realizó cada cambio y cuándo se realizó.',
+      'Permite consultar el historial de modificaciones para conocer quién realizó cada cambio y cuándo se realizó.',
   })
   @ApiResponse({ status: 200, description: 'Historial cronológico de modificaciones' })
   async obtenerHistorialCatalogo(@Param('idCatalogo', ParseIntPipe) idCatalogo: number) {
@@ -378,7 +378,7 @@ export class CatalogosController {
   @Get('obra/:idObra/auditoria')
   @Roles(RoleEnum.SUPERVISOR, RoleEnum.RESIDENTE, RoleEnum.ADMINISTRADOR, RoleEnum.DIRECTOR)
   @ApiOperation({
-    summary: 'HU-032 / HU-033: Consulta consolidada de auditoría y trazabilidad histórica de la obra',
+    summary: 'Consulta consolidada de auditoría y trazabilidad histórica de la obra',
     description:
       'Permite auditar quién modificó qué, cuándo y por qué a través de todos los catálogos y conceptos de la obra.',
   })

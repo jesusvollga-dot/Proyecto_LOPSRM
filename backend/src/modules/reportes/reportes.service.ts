@@ -15,7 +15,13 @@ import { Obra } from '../obras/entities/obra.entity.js';
 import { User } from '../users/entities/user.entity.js';
 import { CreateReporteDiarioDto } from './dto/create-reporte-diario.dto.js';
 import { FilterReportesDto } from './dto/filter-reportes.dto.js';
+import { UpdateIncidenciaDto } from './dto/update-incidencia.dto.js';
 import { RoleEnum } from '../../common/enums/role.enum.js';
+import {
+  generarPdfReporteDiario,
+  type ReportePdfData,
+  type PdfGenerationResult,
+} from './utils/pdf-generator.util.js';
 
 @Injectable()
 export class ReportesService {
@@ -63,7 +69,7 @@ export class ReportesService {
       );
     }
 
-    // 3. Validar consistencia de avance físico acumulado (Avance_t >= Avance_t-1)
+    // 3. Validar consistencia de avance físico acumulado (HU-042, HU-043: Avance_t >= Avance_t-1)
     const ultimoReporte = await this.reporteRepository
       .createQueryBuilder('r')
       .where('r.id_obra = :idObra', { idObra: dto.id_obra })
@@ -81,9 +87,15 @@ export class ReportesService {
       }
     }
 
-    // 4. Validar límite de fotos (máximo 6 según RF-13)
-    if (dto.fotos && dto.fotos.length > 6) {
-      throw new BadRequestException('El reporte permite un máximo de 6 fotografías de evidencia (RF-13).');
+    // 4. Validar fotografías (exigir exactamente 6 fotografías)
+    if (dto.exigir_seis_fotos) {
+      if (!dto.fotos || dto.fotos.length !== 6) {
+        throw new BadRequestException(
+          `El reporte solo puede guardarse cuando contiene exactamente 6 fotografías. Actualmente cuenta con ${dto.fotos?.length ?? 0}.`,
+        );
+      }
+    } else if (dto.fotos && dto.fotos.length > 6) {
+      throw new BadRequestException('El reporte permite un máximo de 6 fotografías de evidencia.');
     }
 
     // 5. Crear la entidad ReporteDiario
@@ -208,5 +220,299 @@ export class ReportesService {
     });
 
     return reporte;
+  }
+
+  /**
+   * HU-042 & HU-043: Obtener histórico de avance físico acumulado e incrementos diarios
+   */
+  async obtenerHistoricoAvance(idObra: number) {
+    const obra = await this.obraRepository.findOne({ where: { id_obra: idObra, activo: true } });
+    if (!obra) {
+      throw new NotFoundException(`La obra con ID ${idObra} no existe.`);
+    }
+
+    const reportes = await this.reporteRepository.find({
+      where: { id_obra: idObra, activo: true },
+      order: { fecha_reporte: 'ASC' },
+      relations: { supervisor: true, fotos: true, incidencias: true },
+    });
+
+    let avanceAnterior = 0;
+    const historico = reportes.map((r) => {
+      const avanceActual = Number(r.avance_fisico_acumulado);
+      const incremento = Math.max(0, Number((avanceActual - avanceAnterior).toFixed(2)));
+      avanceAnterior = avanceActual;
+      return {
+        id_reporte: r.id_reporte,
+        fecha_reporte: r.fecha_reporte,
+        clima: r.clima,
+        avance_fisico_acumulado: avanceActual,
+        incremento_diario: incremento,
+        supervisor: r.supervisor ? r.supervisor.nombre_completo : 'Supervisor',
+        cantidad_fotos: r.fotos?.length ?? 0,
+        cantidad_incidencias: r.incidencias?.length ?? 0,
+        actividades_realizadas: r.actividades_realizadas,
+      };
+    });
+
+    return {
+      id_obra: obra.id_obra,
+      clave_obra: obra.clave_obra,
+      nombre_obra: obra.nombre_obra,
+      total_reportes: reportes.length,
+      avance_actual:
+        reportes.length > 0 ? Number(reportes[reportes.length - 1].avance_fisico_acumulado) : 0,
+      historico,
+    };
+  }
+
+  /**
+   * HU-041: Consultar problemas e interferencias registrados en la obra
+   */
+  async obtenerIncidenciasObra(idObra: number) {
+    const obra = await this.obraRepository.findOne({ where: { id_obra: idObra, activo: true } });
+    if (!obra) {
+      throw new NotFoundException(`La obra con ID ${idObra} no existe.`);
+    }
+
+    const incidencias = await this.incidenciaRepository
+      .createQueryBuilder('inc')
+      .innerJoinAndSelect('inc.reporte', 'r')
+      .leftJoinAndSelect('r.supervisor', 'supervisor')
+      .where('r.id_obra = :idObra', { idObra })
+      .andWhere('r.activo = true')
+      .orderBy('inc.fecha_creacion', 'DESC')
+      .getMany();
+
+    return incidencias.map((inc) => ({
+      id_incidencia: inc.id_incidencia,
+      id_reporte: inc.id_reporte,
+      fecha_reporte: inc.reporte?.fecha_reporte,
+      supervisor: inc.reporte?.supervisor?.nombre_completo || 'Supervisor',
+      tipo: inc.tipo,
+      descripcion: inc.descripcion,
+      acciones_a_seguir: inc.acciones_a_seguir,
+      estatus: inc.estatus,
+      fecha_solucion: inc.fecha_solucion,
+      fecha_creacion: inc.fecha_creacion,
+    }));
+  }
+
+  /**
+   * HU-041: Actualizar o resolver una incidencia / interferencia de obra
+   */
+  async resolverIncidencia(idIncidencia: number, dto: UpdateIncidenciaDto) {
+    const incidencia = await this.incidenciaRepository.findOne({
+      where: { id_incidencia: idIncidencia },
+      relations: { reporte: true },
+    });
+    if (!incidencia) {
+      throw new NotFoundException(`La incidencia con ID ${idIncidencia} no existe.`);
+    }
+
+    if (dto.estatus) incidencia.estatus = dto.estatus;
+    if (dto.fecha_solucion !== undefined) incidencia.fecha_solucion = dto.fecha_solucion;
+    if (dto.acciones_a_seguir !== undefined) incidencia.acciones_a_seguir = dto.acciones_a_seguir;
+
+    return this.incidenciaRepository.save(incidencia);
+  }
+
+  /**
+   * HU-046: Visualizar galería fotográfica de la obra o reporte
+   */
+  async obtenerGaleriaObra(idObra: number, idReporte?: number) {
+    const obra = await this.obraRepository.findOne({ where: { id_obra: idObra, activo: true } });
+    if (!obra) {
+      throw new NotFoundException(`La obra con ID ${idObra} no existe.`);
+    }
+
+    const qb = this.fotoRepository
+      .createQueryBuilder('f')
+      .innerJoinAndSelect('f.reporte', 'r')
+      .where('r.id_obra = :idObra', { idObra })
+      .andWhere('r.activo = true');
+
+    if (idReporte) {
+      qb.andWhere('f.id_reporte = :idReporte', { idReporte });
+    }
+
+    qb.orderBy('r.fecha_reporte', 'DESC').addOrderBy('f.numero_foto', 'ASC');
+
+    const fotos = await qb.getMany();
+
+    return fotos.map((f) => ({
+      id_foto: f.id_foto,
+      id_reporte: f.id_reporte,
+      fecha_reporte: f.reporte?.fecha_reporte,
+      numero_foto: f.numero_foto,
+      url_archivo: f.url_archivo,
+      descripcion_foto: f.descripcion_foto,
+      fecha_subida: f.fecha_subida,
+      avance_fisico_acumulado: f.reporte?.avance_fisico_acumulado,
+    }));
+  }
+
+  /**
+   * HU-047, HU-048, HU-049, HU-050: Generar archivo PDF oficial del Reporte Diario
+   * Diseñado bajo lineamientos de LOPSRM / RLOPSRM (Arts. 112, 113, 115)
+   * Rendimiento garantizado: < 3.0 segundos (RNF-03)
+   */
+  async generarReportePdf(idReporte: number): Promise<PdfGenerationResult & { datosOficiales: ReportePdfData }> {
+    const reporte = await this.reporteRepository.findOne({
+      where: { id_reporte: idReporte, activo: true },
+      relations: {
+        obra: {
+          asignaciones: {
+            usuario: {
+              rol: true,
+            },
+          },
+        },
+        supervisor: true,
+        fotos: true,
+        incidencias: true,
+      },
+    });
+
+    if (!reporte) {
+      throw new NotFoundException(`El reporte diario #${idReporte} no existe.`);
+    }
+
+    // Resolver Residente y Superintendente asignados a la obra
+    let residenteData: { nombre_completo: string; cedula_profesional?: string } | undefined;
+    let superintendenteData: { nombre_completo: string; cedula_profesional?: string } | undefined;
+
+    if (reporte.obra?.asignaciones) {
+      for (const asig of reporte.obra.asignaciones) {
+        if (!asig.activo) continue;
+        if (asig.rol_en_obra === 'RESIDENTE' && asig.usuario) {
+          residenteData = {
+            nombre_completo: asig.usuario.nombre_completo,
+            cedula_profesional: asig.usuario.cedula_profesional || undefined,
+          };
+        } else if (asig.rol_en_obra === 'SUPERINTENDENTE' && asig.usuario) {
+          superintendenteData = {
+            nombre_completo: asig.usuario.nombre_completo,
+            cedula_profesional: asig.usuario.cedula_profesional || undefined,
+          };
+        }
+      }
+    }
+
+    // Calcular incremento diario contra el reporte anterior
+    let incrementoDiario = '0.00';
+    const reporteAnterior = await this.reporteRepository
+      .createQueryBuilder('r')
+      .where('r.id_obra = :idObra', { idObra: reporte.id_obra })
+      .andWhere('r.activo = true')
+      .andWhere('r.fecha_reporte < :fecha', { fecha: reporte.fecha_reporte })
+      .orderBy('r.fecha_reporte', 'DESC')
+      .getOne();
+
+    if (reporteAnterior) {
+      const diff = Number(reporte.avance_fisico_acumulado) - Number(reporteAnterior.avance_fisico_acumulado);
+      incrementoDiario = Math.max(0, diff).toFixed(2);
+    } else {
+      incrementoDiario = Number(reporte.avance_fisico_acumulado).toFixed(2);
+    }
+
+    const pdfData: ReportePdfData = {
+      id_reporte: reporte.id_reporte,
+      fecha_reporte: reporte.fecha_reporte,
+      obra: {
+        id_obra: reporte.obra.id_obra,
+        clave_obra: reporte.obra.clave_obra,
+        nombre_obra: reporte.obra.nombre_obra,
+        numero_contrato: reporte.obra.numero_contrato,
+        presupuesto_autorizado: reporte.obra.presupuesto_autorizado,
+        porcentaje_anticipo: reporte.obra.porcentaje_anticipo,
+      },
+      supervisor: {
+        nombre_completo: reporte.supervisor ? reporte.supervisor.nombre_completo : 'Supervisor de Obra',
+        correo_electronico: reporte.supervisor?.correo_electronico,
+        cedula_profesional: reporte.supervisor?.cedula_profesional || 'Céd. Prof. en trámite',
+      },
+      residente: residenteData || {
+        nombre_completo: 'Ing. Residente de Obra (Convocante)',
+        cedula_profesional: 'Cédula en expediente',
+      },
+      superintendente: superintendenteData || {
+        nombre_completo: 'Ing. Superintendente de Construcción (Contratista)',
+        cedula_profesional: 'Cédula en expediente',
+      },
+      clima: reporte.clima,
+      temperatura_celsius: reporte.temperatura_celsius,
+      observaciones_clima: reporte.observaciones_clima,
+      senalamiento_preventivo: reporte.senalamiento_preventivo,
+      equipo_proteccion_epp: reporte.equipo_proteccion_epp,
+      suministro_material: reporte.suministro_material,
+      estatus_personal: reporte.estatus_personal,
+      resumen_cuadrilla: (reporte.resumen_cuadrilla as any) || [],
+      maquinaria_sitio: (reporte.maquinaria_sitio as any) || [],
+      actividades_realizadas: reporte.actividades_realizadas || undefined,
+      avance_fisico_acumulado: Number(reporte.avance_fisico_acumulado).toFixed(2),
+      incremento_diario: incrementoDiario,
+      incidencias: reporte.incidencias?.map((inc) => ({
+        tipo: inc.tipo,
+        descripcion: inc.descripcion,
+        acciones_a_seguir: inc.acciones_a_seguir,
+        estatus: inc.estatus,
+        fecha_solucion: inc.fecha_solucion || undefined,
+      })),
+      fotos: reporte.fotos?.map((f) => ({
+        numero_foto: f.numero_foto,
+        url_archivo: f.url_archivo,
+        descripcion_foto: f.descripcion_foto || undefined,
+        fecha_subida: f.fecha_subida?.toISOString ? f.fecha_subida.toISOString() : String(f.fecha_subida),
+      })),
+    };
+
+    const resultadoPdf = generarPdfReporteDiario(pdfData);
+
+    return {
+      ...resultadoPdf,
+      datosOficiales: pdfData,
+    };
+  }
+
+  /**
+   * HU-050: Obtener estructura oficial de datos para firma
+   */
+  async obtenerDatosOficialesFirma(idReporte: number) {
+    const res = await this.generarReportePdf(idReporte);
+    return {
+      formato_oficial: true,
+      normativa_aplicable: [
+        'Art. 112 RLOPSRM - Facultades y responsabilidades del Residente de Obra',
+        'Art. 113 RLOPSRM - Medidas de seguridad e higiene y bitácora',
+        'Art. 115 RLOPSRM - Funciones del Superintendente de Construcción',
+      ],
+      declaracion_legal:
+        'El presente documento se emite con fundamento en los Artículos 112, 113 y 115 del Reglamento de la Ley de Obras Públicas y Servicios Relacionados con las Mismas, manifestando bajo protesta de decir verdad que los datos consignados corresponden a los hechos reales observados durante la jornada de trabajo.',
+      firmas_requeridas: [
+        {
+          cargo: 'SUPERVISOR DE OBRA',
+          nombre: res.datosOficiales.supervisor.nombre_completo,
+          cedula_profesional: res.datosOficiales.supervisor.cedula_profesional,
+          rol: 'Elaboró y supervisó en campo',
+        },
+        {
+          cargo: 'SUPERINTENDENTE DE CONSTRUCCIÓN',
+          nombre: res.datosOficiales.superintendente?.nombre_completo,
+          cedula_profesional: res.datosOficiales.superintendente?.cedula_profesional,
+          rol: 'Por la empresa Contratista',
+        },
+        {
+          cargo: 'RESIDENTE DE OBRA',
+          nombre: res.datosOficiales.residente?.nombre_completo,
+          cedula_profesional: res.datosOficiales.residente?.cedula_profesional,
+          rol: 'Por la Dependencia convocante / Autoriza y valida',
+        },
+      ],
+      datos_reporte: res.datosOficiales,
+      tiempo_generacion_ms: res.tiempoGeneracionMs,
+      cumple_objetivo_3s: res.cumpleObjetivo3s,
+      nombre_archivo: res.nombreArchivo,
+    };
   }
 }

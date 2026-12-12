@@ -302,12 +302,12 @@ describe('Sprint 3: Pruebas de Interfaz de Usuario (HU-014 a HU-019)', () => {
     const catalogoBtn = await screen.findByRole('button', { name: /Catálogo de Conceptos/i });
     fireEvent.click(catalogoBtn);
 
-    const addPartidaBtn = await screen.findByRole('button', { name: /\+ Registrar Partida \(HU-014\)/i });
+    const addPartidaBtn = await screen.findByRole('button', { name: /\+ Registrar Partida/i });
     expect(addPartidaBtn).toBeInTheDocument();
     expect(addPartidaBtn).not.toBeDisabled();
     await user.click(addPartidaBtn);
 
-    expect(await screen.findByText(/HU-014: Registrar Partida/i)).toBeInTheDocument();
+    expect(await screen.findByText(/^Registrar Partida$/i)).toBeInTheDocument();
 
     const codigoInput = screen.getByPlaceholderText(/EJ: PREL, CIMENT, ESTR, ALB/i);
     const nombreInput = screen.getByPlaceholderText(/EJ: Trabajos Preliminares/i);
@@ -345,11 +345,11 @@ describe('Sprint 3: Pruebas de Interfaz de Usuario (HU-014 a HU-019)', () => {
     const catalogoBtn = await screen.findByRole('button', { name: /Catálogo de Conceptos/i });
     fireEvent.click(catalogoBtn);
 
-    const addSubpartidaBtn = await screen.findByRole('button', { name: /\+ Registrar Subpartida \(HU-015\)/i });
+    const addSubpartidaBtn = await screen.findByRole('button', { name: /\+ Registrar Subpartida/i });
     expect(addSubpartidaBtn).not.toBeDisabled();
     await user.click(addSubpartidaBtn);
 
-    expect(await screen.findByText(/HU-015: Registrar Subpartida/i)).toBeInTheDocument();
+    expect(await screen.findByText(/^Registrar Subpartida$/i)).toBeInTheDocument();
 
     const partidaSelect = screen.getByRole('combobox');
     await user.selectOptions(partidaSelect, '301');
@@ -388,11 +388,11 @@ describe('Sprint 3: Pruebas de Interfaz de Usuario (HU-014 a HU-019)', () => {
     const catalogoBtn = await screen.findByRole('button', { name: /Catálogo de Conceptos/i });
     fireEvent.click(catalogoBtn);
 
-    const addConceptoBtn = await screen.findByRole('button', { name: /\+ Capturar Concepto \(HU-016\/017\)/i });
+    const addConceptoBtn = await screen.findByRole('button', { name: /\+ Capturar Concepto/i });
     expect(addConceptoBtn).not.toBeDisabled();
     await user.click(addConceptoBtn);
 
-    expect(await screen.findByText(/HU-016 & HU-017: Capturar Concepto de Obra/i)).toBeInTheDocument();
+    expect(await screen.findByText(/^Capturar Concepto de Obra$/i)).toBeInTheDocument();
 
     const sugerirBtn = screen.getByRole('button', { name: /⚡ Generar ID Automático/i });
     await user.click(sugerirBtn);
@@ -441,11 +441,11 @@ describe('Sprint 3: Pruebas de Interfaz de Usuario (HU-014 a HU-019)', () => {
     const catalogoBtn = await screen.findByRole('button', { name: /Catálogo de Conceptos/i });
     fireEvent.click(catalogoBtn);
 
-    const bloquearBtn = await screen.findByRole('button', { name: /Bloquear Catálogo Original \(HU-018\)/i });
+    const bloquearBtn = await screen.findByRole('button', { name: /Bloquear Catálogo Original/i });
     expect(bloquearBtn).toBeInTheDocument();
     await user.click(bloquearBtn);
 
-    expect(await screen.findByText(/HU-018: Bloquear Catálogo Original/i)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Bloquear Catálogo Original$/i })).toBeInTheDocument();
     expect(screen.getByText(/ADVERTENCIA DE INMUTABILIDAD LEGAL \(LOPSRM\)/i)).toBeInTheDocument();
     expect(screen.getByText(/NO PODRÁ SER MODIFICADO DIRECTAMENTE/i)).toBeInTheDocument();
 
@@ -479,19 +479,19 @@ describe('Sprint 3: Pruebas de Interfaz de Usuario (HU-014 a HU-019)', () => {
 
     expect(await screen.findByText(/BLOQUEADO E INMUTABLE/i)).toBeInTheDocument();
     expect(
-      screen.getByText(/HU-019 \/ Art\. 59 LOPSRM: Catálogo Original Inmutable y Bloqueado/i),
+      screen.getByText(/Art\. 59 LOPSRM: Catálogo Original Inmutable y Bloqueado/i),
     ).toBeInTheDocument();
     expect(screen.getByText(/Bloqueado el:/i)).toBeInTheDocument();
 
-    const addPartidaBtn = screen.getByRole('button', { name: /\+ Registrar Partida \(HU-014\)/i });
-    const addSubpartidaBtn = screen.getByRole('button', { name: /\+ Registrar Subpartida \(HU-015\)/i });
-    const addConceptoBtn = screen.getByRole('button', { name: /\+ Capturar Concepto \(HU-016\/017\)/i });
+    const addPartidaBtn = screen.getByRole('button', { name: /\+ Registrar Partida/i });
+    const addSubpartidaBtn = screen.getByRole('button', { name: /\+ Registrar Subpartida/i });
+    const addConceptoBtn = screen.getByRole('button', { name: /\+ Capturar Concepto/i });
 
     expect(addPartidaBtn).toBeDisabled();
     expect(addSubpartidaBtn).toBeDisabled();
     expect(addConceptoBtn).toBeDisabled();
 
-    expect(screen.queryByRole('button', { name: /Bloquear Catálogo Original \(HU-018\)/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Bloquear Catálogo Original/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Eliminar/i })).not.toBeInTheDocument();
   });
 

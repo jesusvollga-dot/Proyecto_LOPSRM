@@ -11,7 +11,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateConceptoExtraordinarioDto {
   @ApiProperty({
-    description: 'Identificador único del concepto extraordinario (HU-028)',
+    description: 'Identificador único del concepto extraordinario',
     example: 'EXT-001',
     maxLength: 50,
   })

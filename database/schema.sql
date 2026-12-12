@@ -296,13 +296,68 @@ CREATE TABLE IF NOT EXISTS detalle_estimaciones (
 );
 
 -- ============================================================================
+-- 13. TABLA: EXPEDIENTE DIGITAL Y REPOSITORIO DE DOCUMENTOS DE OBRA
+-- Marco Legal: Arts. 112 y 113 RLOPSRM / RF-18
+-- Almacenamiento organizado por obra de planos, bitácoras, actas, estimaciones
+-- y comprobantes técnicos conforme a las 5 fases de la LOPSRM.
+-- Control de integridad pericial mediante hash SHA-256 e inmutabilidad.
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS documentos_repositorio (
+    id_documento SERIAL PRIMARY KEY,
+    id_obra INT NOT NULL REFERENCES obras(id_obra) ON DELETE RESTRICT,
+    id_usuario_sube INT NOT NULL REFERENCES usuarios(id_usuario) ON DELETE RESTRICT,
+    nombre_documento VARCHAR(255) NOT NULL,
+    tipo_documento VARCHAR(100) NOT NULL 
+        CHECK (tipo_documento IN (
+            'PLANO_EJECUTIVO', 
+            'BITACORA_OBRA', 
+            'ESTIMACION_GENERADORES', 
+            'ACTA_ENTREGA_RECEPCION', 
+            'LABORATORIO_CALIDAD', 
+            'FIANZA_GARANTIA', 
+            'CONVENIO_MODIFICATORIO', 
+            'REPORTE_FOTOGRAFICO', 
+            'REPORTE_DIARIO_PDF',
+            'OTRO'
+        )),
+    fase_lopsrm VARCHAR(50) NOT NULL 
+        CHECK (fase_lopsrm IN (
+            'PLANEACION', 
+            'LICITACION_PROPOSICION', 
+            'CONTRATACION_GARANTIAS', 
+            'EJECUCION_CONTROL', 
+            'CIERRE_FINIQUITO'
+        )),
+    formato_extension VARCHAR(20) NOT NULL 
+        CHECK (formato_extension IN ('PDF', 'DWG', 'XLSX', 'DOCX', 'ZIP', 'PNG', 'JPG')),
+    tamano_bytes BIGINT NOT NULL CHECK (tamano_bytes > 0 AND tamano_bytes <= 26214400), -- Máx 25 MB
+    tamano_legible VARCHAR(30) NOT NULL,
+    url_archivo VARCHAR(500) NOT NULL,
+    descripcion TEXT,
+    version VARCHAR(20) NOT NULL DEFAULT '1.0',
+    hash_integridad VARCHAR(64) NOT NULL, -- Checksum SHA-256 de autenticidad pericial
+    estatus_revision VARCHAR(30) NOT NULL DEFAULT 'PENDIENTE' 
+        CHECK (estatus_revision IN ('PENDIENTE', 'REVISADO_SUPERINTENDENTE', 'APROBADO', 'RECHAZADO', 'INTEGRADO')),
+    observaciones_revision TEXT,
+    fecha_subida TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    activo BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+-- ============================================================================
 -- ÍNDICES DE RENDIMIENTO (OPTIMIZACIÓN DE CONSULTAS FRECUENTES)
 -- ============================================================================
 CREATE INDEX IF NOT EXISTS idx_conceptos_catalogo ON conceptos(id_catalogo) WHERE activo = TRUE;
 CREATE INDEX IF NOT EXISTS idx_conceptos_clave ON conceptos(clave_concepto);
 CREATE INDEX IF NOT EXISTS idx_reportes_obra_fecha ON reportes_diarios(id_obra, fecha_reporte);
+CREATE INDEX IF NOT EXISTS idx_fotos_reporte ON fotos_reporte(id_reporte);
+CREATE INDEX IF NOT EXISTS idx_incidencias_reporte ON incidencias_reporte(id_reporte);
+CREATE INDEX IF NOT EXISTS idx_incidencias_estatus ON incidencias_reporte(estatus);
 CREATE INDEX IF NOT EXISTS idx_estimaciones_obra ON estimaciones(id_obra);
 CREATE INDEX IF NOT EXISTS idx_asignaciones_usuario ON asignaciones_obra(id_usuario) WHERE activo = TRUE;
+CREATE INDEX IF NOT EXISTS idx_documentos_obra ON documentos_repositorio(id_obra) WHERE activo = TRUE;
+CREATE INDEX IF NOT EXISTS idx_documentos_fase ON documentos_repositorio(fase_lopsrm);
+CREATE INDEX IF NOT EXISTS idx_documentos_tipo ON documentos_repositorio(tipo_documento);
+CREATE INDEX IF NOT EXISTS idx_documentos_estatus ON documentos_repositorio(estatus_revision);
 
 -- ============================================================================
 -- DATOS SEMILLA: LOS 5 ROLES DEL SISTEMA (LOPSRM)

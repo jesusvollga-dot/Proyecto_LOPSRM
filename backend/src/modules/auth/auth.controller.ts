@@ -14,7 +14,7 @@ export class AuthController {
 
   @Post('register')
   @ApiOperation({
-    summary: 'Registro público de nuevos usuarios (US-01 / RF-01)',
+    summary: 'Registro público de nuevos usuarios',
     description:
       'Registra un usuario en la plataforma. Por regla legal, el usuario queda inactivo (activo = false) y sin rol hasta que el Administrador lo valide.',
   })
@@ -32,7 +32,7 @@ export class AuthController {
 
   @Post('login')
   @ApiOperation({
-    summary: 'Inicio de sesión seguro con emisión de JWT (US-03 / RF-01)',
+    summary: 'Inicio de sesión seguro con emisión de JWT',
     description:
       'Autentica credenciales con bcrypt y genera un token JWT firmado si la cuenta está activa y tiene un rol normativo asignado.',
   })

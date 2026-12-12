@@ -19,7 +19,7 @@ export class ModificarCantidadDto {
   cantidad_nueva: number;
 
   @ApiProperty({
-    description: 'Justificación técnica o normativa de la modificación de volumen (HU-030, HU-033)',
+    description: 'Justificación técnica o normativa de la modificación de volumen',
     example: 'Ajuste de volúmenes de corte por modificación de niveles de rasante aprobada en bitácora.',
   })
   @IsNotEmpty({ message: 'La justificación de la modificación es obligatoria para efectos de auditoría.' })
@@ -27,7 +27,7 @@ export class ModificarCantidadDto {
   justificacion: string;
 
   @ApiPropertyOptional({
-    description: 'ID del convenio modificatorio asociado al cambio de volumen (HU-029)',
+    description: 'ID del convenio modificatorio asociado al cambio de volumen',
     example: 1,
   })
   @IsOptional()
