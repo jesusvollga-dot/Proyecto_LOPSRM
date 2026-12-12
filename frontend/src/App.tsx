@@ -50,12 +50,17 @@ import {
   Printer,
   Folder,
   FileUp,
+  BarChart3,
+  Calculator,
 } from 'lucide-react';
 import {
   generarPdfReporteDiarioBlob,
   generarPdfExpedienteDocumentoBlob,
   type ReportePdfDataClient,
 } from './utils/pdf-generator.client';
+import { EstimacionesRetencionesModal } from './components/EstimacionesRetencionesModal';
+import { DashboardEjecutivoModal } from './components/DashboardEjecutivoModal';
+import { BalanceFiniquitoModal } from './components/BalanceFiniquitoModal';
 
 interface Role {
   id_rol: number;
@@ -698,6 +703,19 @@ export default function App() {
   const [porcentajeAnticipo, setPorcentajeAnticipo] = useState<number>(30);
   const [fechaInicio, setFechaInicio] = useState('');
   const [fechaTermino, setFechaTermino] = useState('');
+  const [dependenciaConvocante, setDependenciaConvocante] = useState('');
+  const [fechaContrato, setFechaContrato] = useState('');
+  const [lugarObra, setLugarObra] = useState('');
+  const [razonSocialContratista, setRazonSocialContratista] = useState('');
+  const [rfcContratista, setRfcContratista] = useState('');
+  const [registroIvaContratista, setRegistroIvaContratista] = useState('');
+  const [registroCmicContratista, setRegistroCmicContratista] = useState('');
+  const [registroPadronContratista, setRegistroPadronContratista] = useState('');
+  const [fianzaCumplimientoNum, setFianzaCumplimientoNum] = useState('');
+  const [fianzaCumplimientoFecha, setFianzaCumplimientoFecha] = useState('');
+  const [fianzaAnticipoNum, setFianzaAnticipoNum] = useState('');
+  const [fianzaAnticipoFecha, setFianzaAnticipoFecha] = useState('');
+
   // Modal para Avisos Legales, Términos y Normatividad CDMX
   const [legalModalContent, setLegalModalContent] = useState<
     'terminos' | 'privacidad' | 'licencias' | 'normatividad' | 'contraloria' | null
@@ -863,6 +881,13 @@ export default function App() {
   // Modal Detalle / Verificación de Integridad (HU-053)
   const [docSeleccionadoDetalle, setDocSeleccionadoDetalle] = useState<DocumentoRepositorioItem | null>(null);
   const [docIntegridadVerificada, setDocIntegridadVerificada] = useState(false);
+
+  // Sprint 9: Estimaciones (ESTIMACION.xls), Retenciones, Dashboard Ejecutivo y Finiquito (HU-062 a HU-070)
+  const [isEstimacionesModalOpen, setIsEstimacionesModalOpen] = useState(false);
+  const [selectedObraForEstimaciones, setSelectedObraForEstimaciones] = useState<Obra | null>(null);
+  const [isDashboardEjecutivoOpen, setIsDashboardEjecutivoOpen] = useState(false);
+  const [isFiniquitoModalOpen, setIsFiniquitoModalOpen] = useState(false);
+  const [selectedObraForFiniquito, setSelectedObraForFiniquito] = useState<Obra | null>(null);
 
   // Logout handler
   const handleLogout = useCallback(() => {
@@ -1137,6 +1162,18 @@ export default function App() {
           porcentaje_anticipo: Number(porcentajeAnticipo),
           fecha_inicio_programada: fechaInicio,
           fecha_termino_programada: fechaTermino,
+          ...(dependenciaConvocante.trim() ? { dependencia_convocante: dependenciaConvocante.trim() } : {}),
+          ...(fechaContrato ? { fecha_contrato: fechaContrato } : {}),
+          ...(lugarObra.trim() ? { lugar_obra: lugarObra.trim() } : {}),
+          ...(razonSocialContratista.trim() ? { razon_social_contratista: razonSocialContratista.trim() } : {}),
+          ...(rfcContratista.trim() ? { rfc_contratista: rfcContratista.trim().toUpperCase() } : {}),
+          ...(registroIvaContratista.trim() ? { registro_iva_contratista: registroIvaContratista.trim() } : {}),
+          ...(registroCmicContratista.trim() ? { registro_cmic_contratista: registroCmicContratista.trim() } : {}),
+          ...(registroPadronContratista.trim() ? { registro_padron_contratista: registroPadronContratista.trim() } : {}),
+          ...(fianzaCumplimientoNum.trim() ? { fianza_cumplimiento_num: fianzaCumplimientoNum.trim() } : {}),
+          ...(fianzaCumplimientoFecha ? { fianza_cumplimiento_fecha: fianzaCumplimientoFecha } : {}),
+          ...(fianzaAnticipoNum.trim() ? { fianza_anticipo_num: fianzaAnticipoNum.trim() } : {}),
+          ...(fianzaAnticipoFecha ? { fianza_anticipo_fecha: fianzaAnticipoFecha } : {}),
         }),
       });
 
@@ -1158,6 +1195,18 @@ export default function App() {
         setPorcentajeAnticipo(30);
         setFechaInicio('');
         setFechaTermino('');
+        setDependenciaConvocante('');
+        setFechaContrato('');
+        setLugarObra('');
+        setRazonSocialContratista('');
+        setRfcContratista('');
+        setRegistroIvaContratista('');
+        setRegistroCmicContratista('');
+        setRegistroPadronContratista('');
+        setFianzaCumplimientoNum('');
+        setFianzaCumplimientoFecha('');
+        setFianzaAnticipoNum('');
+        setFianzaAnticipoFecha('');
         setAdminTab('obras');
         // Visualización inmediata sin recargar
         setObrasList((prev) => [data, ...prev.filter((o) => o.id_obra !== data.id_obra)]);
@@ -2975,6 +3024,19 @@ export default function App() {
 
           {currentUser ? (
             <div className="flex items-center space-x-3">
+              {(currentUser.rol?.nombre_rol === 'DIRECTOR' ||
+                currentUser.rol?.nombre_rol === 'ADMINISTRADOR' ||
+                currentUser.rol?.nombre_rol === 'RESIDENTE') && (
+                <button
+                  onClick={() => setIsDashboardEjecutivoOpen(true)}
+                  className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center space-x-1.5 shadow-sm transition border border-rose-500"
+                  title="Dashboard Ejecutivo, Avance Físico/Financiero y Curva S"
+                >
+                  <BarChart3 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Dashboard Ejecutivo</span>
+                </button>
+              )}
+
               <button
                 onClick={() => openRepositorioModal()}
                 className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold flex items-center space-x-1.5 shadow-sm transition border border-teal-500"
@@ -3456,6 +3518,30 @@ export default function App() {
                                   </button>
 
                                   <button
+                                    onClick={() => {
+                                      setSelectedObraForEstimaciones(obra);
+                                      setIsEstimacionesModalOpen(true);
+                                    }}
+                                    className="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition flex items-center space-x-1 shadow-sm"
+                                    title="Estimaciones, Amortización de Anticipo y Retenciones"
+                                  >
+                                    <Calculator className="w-3.5 h-3.5" />
+                                    <span>Estimaciones y Retenciones</span>
+                                  </button>
+
+                                  <button
+                                    onClick={() => {
+                                      setSelectedObraForFiniquito(obra);
+                                      setIsFiniquitoModalOpen(true);
+                                    }}
+                                    className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition flex items-center space-x-1 shadow-sm"
+                                    title="Balance Final de Obra y Acta de Finiquito"
+                                  >
+                                    <FileCheck className="w-3.5 h-3.5" />
+                                    <span>Balance y Finiquito</span>
+                                  </button>
+
+                                  <button
                                     onClick={() => setSelectedObraForCuadrilla(obra)}
                                     className="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition flex items-center space-x-1 shadow-sm"
                                   >
@@ -3834,6 +3920,63 @@ export default function App() {
                       </div>
                     </div>
 
+                    {/* Datos Adicionales del Contratista, Contrato y Fianzas (opcional) */}
+                    <details className="bg-slate-50 rounded-xl border border-slate-200 p-3.5 text-xs">
+                      <summary className="font-bold text-slate-700 cursor-pointer select-none">
+                        Datos del Contratista, Contrato y Fianzas (opcional — se reflejan en Estimaciones y Finiquito)
+                      </summary>
+                      <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">Dependencia Convocante</label>
+                          <input type="text" value={dependenciaConvocante} onChange={(e) => setDependenciaConvocante(e.target.value)} placeholder="DIRECCIÓN GENERAL DE OBRAS PÚBLICAS" className="w-full p-2 rounded-lg border border-slate-300 bg-white" />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">Lugar de la Obra</label>
+                          <input type="text" value={lugarObra} onChange={(e) => setLugarObra(e.target.value)} placeholder="Ciudad de México" className="w-full p-2 rounded-lg border border-slate-300 bg-white" />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">Razón Social del Contratista</label>
+                          <input type="text" value={razonSocialContratista} onChange={(e) => setRazonSocialContratista(e.target.value)} placeholder="Constructora Adjudicada S.A. de C.V." className="w-full p-2 rounded-lg border border-slate-300 bg-white" />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">R.F.C. del Contratista</label>
+                          <input type="text" value={rfcContratista} onChange={(e) => setRfcContratista(e.target.value)} placeholder="CAD010101ABC" className="w-full p-2 rounded-lg border border-slate-300 bg-white font-mono uppercase" />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">Fecha de Firma del Contrato</label>
+                          <input type="date" value={fechaContrato} onChange={(e) => setFechaContrato(e.target.value)} className="w-full p-2 rounded-lg border border-slate-300 bg-white" />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">Registro I.V.A. Contratista</label>
+                          <input type="text" value={registroIvaContratista} onChange={(e) => setRegistroIvaContratista(e.target.value)} placeholder="REG-IVA-..." className="w-full p-2 rounded-lg border border-slate-300 bg-white" />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">Registro C.M.I.C.</label>
+                          <input type="text" value={registroCmicContratista} onChange={(e) => setRegistroCmicContratista(e.target.value)} placeholder="CMIC-..." className="w-full p-2 rounded-lg border border-slate-300 bg-white" />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">Registro Padrón de Contratistas</label>
+                          <input type="text" value={registroPadronContratista} onChange={(e) => setRegistroPadronContratista(e.target.value)} placeholder="PAD-..." className="w-full p-2 rounded-lg border border-slate-300 bg-white" />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">Fianza Cumplimiento (10% - Núm.)</label>
+                          <input type="text" value={fianzaCumplimientoNum} onChange={(e) => setFianzaCumplimientoNum(e.target.value)} placeholder="FC-2026-001" className="w-full p-2 rounded-lg border border-slate-300 bg-white" />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">Fecha Fianza Cumplimiento</label>
+                          <input type="date" value={fianzaCumplimientoFecha} onChange={(e) => setFianzaCumplimientoFecha(e.target.value)} className="w-full p-2 rounded-lg border border-slate-300 bg-white" />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">Fianza Anticipo (100% - Núm.)</label>
+                          <input type="text" value={fianzaAnticipoNum} onChange={(e) => setFianzaAnticipoNum(e.target.value)} placeholder="FA-2026-001" className="w-full p-2 rounded-lg border border-slate-300 bg-white" />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">Fecha Fianza Anticipo</label>
+                          <input type="date" value={fianzaAnticipoFecha} onChange={(e) => setFianzaAnticipoFecha(e.target.value)} className="w-full p-2 rounded-lg border border-slate-300 bg-white" />
+                        </div>
+                      </div>
+                    </details>
+
                     <div className="flex space-x-3 pt-4 border-t border-slate-100">
                       <button
                         type="button"
@@ -4126,6 +4269,30 @@ export default function App() {
               </div>
             </div>
 
+            {currentUser.rol?.nombre_rol === 'DIRECTOR' && (
+              <div className="bg-gradient-to-r from-slate-900 to-slate-800 rounded-2xl p-6 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <span className="text-[11px] uppercase tracking-wider font-bold text-rose-400 block">
+                    Dirección General • Seguimiento Integral
+                  </span>
+                  <h3 className="text-lg font-bold mt-0.5">
+                    Tablero Ejecutivo de Avance Físico, Financiero y Curva S
+                  </h3>
+                  <p className="text-xs text-slate-300 mt-1">
+                    Consulte indicadores consolidados de presupuesto contratado, ejercido, retenciones aplicadas, semáforo de obras y Curva S acumulada.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsDashboardEjecutivoOpen(true)}
+                  className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center space-x-2 shadow-sm flex-shrink-0"
+                >
+                  <BarChart3 className="w-4 h-4" />
+                  <span>Abrir Tablero Ejecutivo</span>
+                </button>
+              </div>
+            )}
+
             {/* Proyectos Asignados y Obras en Ejecución */}
             <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -4255,6 +4422,30 @@ export default function App() {
                               <Folder className="w-3.5 h-3.5" />
                               <span>Repositorio Digital de Obra</span>
                             </button>
+                            <button
+                              onClick={() => {
+                                setSelectedObraForEstimaciones(obra);
+                                setIsEstimacionesModalOpen(true);
+                              }}
+                              className="w-full py-2 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition flex items-center justify-center space-x-1.5 shadow-xs"
+                            >
+                              <Calculator className="w-3.5 h-3.5" />
+                              <span>Estimaciones y Retenciones</span>
+                            </button>
+                            {(currentUser.rol?.nombre_rol === 'RESIDENTE' ||
+                              currentUser.rol?.nombre_rol === 'DIRECTOR' ||
+                              currentUser.rol?.nombre_rol === 'SUPERINTENDENTE') && (
+                              <button
+                                onClick={() => {
+                                  setSelectedObraForFiniquito(obra);
+                                  setIsFiniquitoModalOpen(true);
+                                }}
+                                className="w-full py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition flex items-center justify-center space-x-1.5 shadow-xs"
+                              >
+                                <FileCheck className="w-3.5 h-3.5" />
+                                <span>Balance Final y Finiquito</span>
+                              </button>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -9814,6 +10005,32 @@ export default function App() {
         </div>
       )}
 
+      {/* Modales de Estimaciones, Dashboard Ejecutivo y Finiquito */}
+      <EstimacionesRetencionesModal
+        isOpen={isEstimacionesModalOpen}
+        onClose={() => setIsEstimacionesModalOpen(false)}
+        obra={selectedObraForEstimaciones}
+        token={token}
+        userRole={currentUser?.rol?.nombre_rol}
+      />
+
+      <DashboardEjecutivoModal
+        isOpen={isDashboardEjecutivoOpen}
+        onClose={() => setIsDashboardEjecutivoOpen(false)}
+        token={token}
+      />
+
+      <BalanceFiniquitoModal
+        isOpen={isFiniquitoModalOpen}
+        onClose={() => setIsFiniquitoModalOpen(false)}
+        obra={selectedObraForFiniquito}
+        token={token}
+        userRole={currentUser?.rol?.nombre_rol}
+        onObraUpdated={() => {
+          fetchObrasData();
+          fetchMyWorks();
+        }}
+      />
     </div>
   );
 }

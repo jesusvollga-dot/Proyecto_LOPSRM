@@ -4,7 +4,7 @@ import { IsIn, IsInt, IsNotEmpty, Min } from 'class-validator';
 export class AssignCuadrillaDto {
   @ApiProperty({
     example: 2,
-    description: 'Identificador del usuario a asignar a la obra (HU-010, HU-011, HU-012)',
+    description: 'Identificador del usuario a asignar a la obra',
   })
   @IsInt({ message: 'El id_usuario debe ser un número entero' })
   @Min(1, { message: 'El id_usuario debe ser válido' })

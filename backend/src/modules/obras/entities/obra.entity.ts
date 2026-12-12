@@ -22,6 +22,48 @@ export class Obra {
   @Column({ name: 'numero_contrato', type: 'varchar', length: 100, unique: true })
   numero_contrato: string;
 
+  @Column({ name: 'fecha_contrato', type: 'date', nullable: true })
+  fecha_contrato?: string | null;
+
+  @Column({ name: 'dependencia_convocante', type: 'varchar', length: 255, nullable: true, default: 'DIRECCIÓN GENERAL DE OBRAS PÚBLICAS' })
+  dependencia_convocante?: string | null;
+
+  @Column({ name: 'razon_social_contratista', type: 'varchar', length: 255, nullable: true })
+  razon_social_contratista?: string | null;
+
+  @Column({ name: 'rfc_contratista', type: 'varchar', length: 20, nullable: true })
+  rfc_contratista?: string | null;
+
+  @Column({ name: 'registro_iva_contratista', type: 'varchar', length: 60, nullable: true })
+  registro_iva_contratista?: string | null;
+
+  @Column({ name: 'registro_cmic_contratista', type: 'varchar', length: 60, nullable: true })
+  registro_cmic_contratista?: string | null;
+
+  @Column({ name: 'registro_padron_contratista', type: 'varchar', length: 60, nullable: true })
+  registro_padron_contratista?: string | null;
+
+  @Column({ name: 'lugar_obra', type: 'varchar', length: 255, nullable: true })
+  lugar_obra?: string | null;
+
+  @Column({ name: 'fianza_cumplimiento_num', type: 'varchar', length: 80, nullable: true })
+  fianza_cumplimiento_num?: string | null;
+
+  @Column({ name: 'fianza_cumplimiento_fecha', type: 'date', nullable: true })
+  fianza_cumplimiento_fecha?: string | null;
+
+  @Column({ name: 'fianza_anticipo_num', type: 'varchar', length: 80, nullable: true })
+  fianza_anticipo_num?: string | null;
+
+  @Column({ name: 'fianza_anticipo_fecha', type: 'date', nullable: true })
+  fianza_anticipo_fecha?: string | null;
+
+  @Column({ name: 'fianza_vicios_ocultos_num', type: 'varchar', length: 80, nullable: true })
+  fianza_vicios_ocultos_num?: string | null;
+
+  @Column({ name: 'fianza_vicios_ocultos_fecha', type: 'date', nullable: true })
+  fianza_vicios_ocultos_fecha?: string | null;
+
   @Column({ name: 'presupuesto_autorizado', type: 'numeric', precision: 14, scale: 2 })
   presupuesto_autorizado: number;
 
