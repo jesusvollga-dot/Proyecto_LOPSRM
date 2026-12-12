@@ -23,6 +23,10 @@ import { FotoReporte } from './modules/reportes/entities/foto-reporte.entity.js'
 import { IncidenciaReporte } from './modules/reportes/entities/incidencia-reporte.entity.js';
 import { RepositorioModule } from './modules/repositorio/repositorio.module.js';
 import { DocumentoRepositorio } from './modules/repositorio/entities/documento-repositorio.entity.js';
+import { EstimacionesModule } from './modules/estimaciones/estimaciones.module.js';
+import { Estimacion } from './modules/estimaciones/entities/estimacion.entity.js';
+import { DetalleEstimacion } from './modules/estimaciones/entities/detalle-estimacion.entity.js';
+import { FiniquitoObra } from './modules/estimaciones/entities/finiquito-obra.entity.js';
 
 @Module({
   imports: [
@@ -55,6 +59,9 @@ import { DocumentoRepositorio } from './modules/repositorio/entities/documento-r
           FotoReporte,
           IncidenciaReporte,
           DocumentoRepositorio,
+          Estimacion,
+          DetalleEstimacion,
+          FiniquitoObra,
         ],
         autoLoadEntities: true,
         synchronize: false, // Desactivado para respetar schema.sql formal
@@ -66,6 +73,7 @@ import { DocumentoRepositorio } from './modules/repositorio/entities/documento-r
     CatalogosModule,
     ReportesModule,
     RepositorioModule,
+    EstimacionesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

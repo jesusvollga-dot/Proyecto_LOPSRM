@@ -3,6 +3,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import {
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { ObrasService } from './obras.service.js';
 import { Obra } from './entities/obra.entity.js';
@@ -293,6 +294,97 @@ describe('ObrasService (Sprint 2: HU-007 a HU-013)', () => {
       expect(candidatos.superintendentes.length).toBe(1);
       expect(candidatos.supervisores.length).toBe(1);
       expect(candidatos.residentes[0].nombre_completo).toBe('Residente 1');
+    });
+  });
+
+  describe('RF-05 / US-06 y Validación Contractual: Arranque Técnico y Secuencia de Fechas', () => {
+    it('debe rechazar alta de obra si fecha_contrato es posterior a fecha_termino_programada', async () => {
+      const today = new Date();
+      const y = today.getFullYear();
+      const m = String(today.getMonth() + 1).padStart(2, '0');
+      const d = String(today.getDate()).padStart(2, '0');
+      const inicio = `${y}-${m}-${d}`;
+      const futuro = new Date(today.getTime() + 10 * 86400000);
+      const fy = futuro.getFullYear();
+      const fm = String(futuro.getMonth() + 1).padStart(2, '0');
+      const fd = String(futuro.getDate()).padStart(2, '0');
+      const termino = `${fy}-${fm}-${fd}`;
+      const posterior = new Date(today.getTime() + 30 * 86400000);
+      const py = posterior.getFullYear();
+      const pm = String(posterior.getMonth() + 1).padStart(2, '0');
+      const pd = String(posterior.getDate()).padStart(2, '0');
+      const contratoTardio = `${py}-${pm}-${pd}`;
+
+      obraRepository.findOne.mockResolvedValue(null);
+
+      await expect(
+        obrasService.create({
+          clave_obra: 'OBRA-DATE-CHK',
+          nombre_obra: 'Obra con contrato posterior al término',
+          numero_contrato: 'CONT-01/2026',
+          presupuesto_autorizado: 1000000,
+          porcentaje_anticipo: 20,
+          fecha_inicio_programada: inicio,
+          fecha_termino_programada: termino,
+          fecha_contrato: contratoTardio,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('debe permitir al Residente asignado registrar el arranque técnico por única vez (RF-05) y bloquear una segunda captura sin rol ADMINISTRADOR', async () => {
+      const obraBase: any = {
+        id_obra: 5,
+        clave_obra: 'OBRA-RF05',
+        fecha_termino_programada: '2027-06-30',
+        arranque_tecnico_registrado: false,
+        activo: true,
+        asignaciones: [{ id_usuario: 11, rol_en_obra: 'RESIDENTE', activo: true }],
+      };
+
+      obraRepository.findOne.mockResolvedValue(obraBase);
+      obraRepository.save.mockImplementation(async (o: any) => o);
+
+      const guardada = await obrasService.registrarArranqueTecnico(
+        5,
+        { id_usuario: 11, role: 'RESIDENTE' },
+        {
+          dependencia_convocante: 'SOBSE CDMX',
+          fecha_contrato: '2026-12-10',
+          lugar_obra: 'Alcaldía Gustavo A. Madero',
+          razon_social_contratista: 'Constructora Prueba S.A. de C.V.',
+          rfc_contratista: 'cpr200101ab1',
+          fianza_cumplimiento_num: 'FIA-CUMP-01',
+        },
+      );
+
+      expect(guardada.rfc_contratista).toBe('CPR200101AB1');
+      expect(guardada.fianza_cumplimiento_num).toBe('FIA-CUMP-01');
+
+      // Residente no asignado a la obra debe recibir ForbiddenException
+      await expect(
+        obrasService.registrarArranqueTecnico(
+          5,
+          { id_usuario: 99, role: 'RESIDENTE' },
+          { lugar_obra: 'No asignado' },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      // Segundo intento por Residente asignado debe rechazarse con BadRequestException (RF-05)
+      await expect(
+        obrasService.registrarArranqueTecnico(
+          5,
+          { id_usuario: 11, role: 'RESIDENTE' },
+          { lugar_obra: 'Intento de edición posterior' },
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      // Administrador sí puede corregir el registro de arranque
+      const corregida = await obrasService.registrarArranqueTecnico(
+        5,
+        { id_usuario: 1, role: 'ADMINISTRADOR' },
+        { lugar_obra: 'Alcaldía Cuauhtémoc' },
+      );
+      expect(corregida.lugar_obra).toBe('Alcaldía Cuauhtémoc');
     });
   });
 });

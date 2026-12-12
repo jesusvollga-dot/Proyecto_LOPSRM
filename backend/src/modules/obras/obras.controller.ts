@@ -18,6 +18,7 @@ import { ObrasService } from './obras.service.js';
 import { CreateObraDto } from './dto/create-obra.dto.js';
 import { AssignCuadrillaDto } from './dto/assign-cuadrilla.dto.js';
 import { UpdateObraStatusDto } from './dto/update-obra-status.dto.js';
+import { UpdateArranqueObraDto } from './dto/update-arranque-obra.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
@@ -25,7 +26,7 @@ import { RoleEnum } from '../../common/enums/role.enum.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { User } from '../users/entities/user.entity.js';
 
-@ApiTags('Obras Públicas y Cuadrillas (Sprint 2)')
+@ApiTags('Obras Públicas y Cuadrillas')
 @ApiBearerAuth('JWT-auth')
 @Controller('obras')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -35,7 +36,7 @@ export class ObrasController {
   @Post()
   @Roles(RoleEnum.ADMINISTRADOR)
   @ApiOperation({
-    summary: 'Registrar una obra pública (HU-007, HU-008, HU-009)',
+    summary: 'Registrar una obra pública',
     description:
       'Permite al Administrador dar de alta un contrato con clave, nombre, presupuesto autorizado, anticipo y fechas contractuales.',
   })
@@ -58,7 +59,7 @@ export class ObrasController {
 
   @Get('mis-obras')
   @ApiOperation({
-    summary: 'Consultar obras asignadas al usuario actual (HU-013)',
+    summary: 'Consultar obras asignadas al usuario actual',
     description:
       'Filtra los proyectos para que el Superintendente, Supervisor o Residente solo visualicen sus contratos asignados.',
   })
@@ -70,7 +71,7 @@ export class ObrasController {
   @Get('candidatos')
   @Roles(RoleEnum.ADMINISTRADOR)
   @ApiOperation({
-    summary: 'Obtener candidatos activos para asignación de cuadrillas (HU-010, HU-011, HU-012)',
+    summary: 'Obtener candidatos activos para asignación de cuadrillas',
     description:
       'Devuelve listas separadas de Residentes, Superintendentes y Supervisores activos para alimentar los selectores del formulario.',
   })
@@ -92,7 +93,7 @@ export class ObrasController {
   @Post(':id/asignar')
   @Roles(RoleEnum.ADMINISTRADOR)
   @ApiOperation({
-    summary: 'Asignar o reasignar figura de la terna a una obra (HU-010, HU-011, HU-012)',
+    summary: 'Asignar o reasignar figura de la terna a una obra',
     description:
       'Vincula un Residente, Superintendente o Supervisor a la obra, asegurando la no duplicidad y la compatibilidad de roles.',
   })
@@ -116,5 +117,21 @@ export class ObrasController {
     @Body() dto: UpdateObraStatusDto,
   ) {
     return this.obrasService.updateStatus(id, dto);
+  }
+
+  @Patch(':id/arranque')
+  @Roles(RoleEnum.RESIDENTE, RoleEnum.ADMINISTRADOR)
+  @ApiOperation({
+    summary: 'Registrar configuración técnica de arranque de obra (RF-05 / US-06)',
+    description:
+      'Permite al Residente de Obra registrar por única vez los datos formales de contrato, contratista y fianzas; tras el registro pasa a consulta.',
+  })
+  @ApiResponse({ status: 200, description: 'Arranque técnico registrado' })
+  async registrarArranque(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: User,
+    @Body() dto: UpdateArranqueObraDto,
+  ) {
+    return this.obrasService.registrarArranqueTecnico(id, user, dto);
   }
 }

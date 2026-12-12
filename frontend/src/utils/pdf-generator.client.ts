@@ -371,7 +371,7 @@ export function generarPdfReporteDiarioBlob(data: ReportePdfDataClient): PdfResu
   const descLines = wrapText(
     data.actividades_realizadas || 'Sin registro detallado de actividades.',
     102,
-  ).slice(0, 4);
+  ).slice(0, 12);
   const actHeight = Math.max(28, descLines.length * 10 + 10);
 
   streamLines.push(
@@ -406,7 +406,7 @@ export function generarPdfReporteDiarioBlob(data: ReportePdfDataClient): PdfResu
 
   if (data.incidencias && data.incidencias.length > 0) {
     const incRenderedLines: Array<{ header: string; detail: string }> = [];
-    for (const inc of data.incidencias.slice(0, 3)) {
+    for (const inc of data.incidencias.slice(0, 8)) {
       incRenderedLines.push({
         header: `[${inc.tipo.toUpperCase()}] Estatus: ${inc.estatus}`,
         detail: `${inc.descripcion} | Medida: ${inc.acciones_a_seguir}`,
@@ -526,10 +526,59 @@ export function generarPdfReporteDiarioBlob(data: ReportePdfDataClient): PdfResu
 
   currentY -= fotoBoxHeight + 12;
 
-  const firmaBlockY = Math.min(currentY, 152);
+  const necesitaSegundaPagina = currentY < 165;
+  const pageStreams: string[] = [];
+  const totalPages = necesitaSegundaPagina ? 2 : 1;
+  const emisionStr = `Emisión: ${new Date().toISOString().substring(0, 19).replace('T', ' ')} hrs`;
+
+  const appendFooter = (target: string[], pageNum: number) => {
+    target.push(
+      '0.75 0.78 0.82 RG',
+      '0.5 w',
+      '36 26 m 576 26 l S',
+      'BT',
+      '/F1 6.5 Tf',
+      '0.42 0.45 0.50 rg',
+      '36 16 Td',
+      `(${escapePdfText(`Documento oficial generado automáticamente por el Sistema LOPSRM | Folio: REP-${String(data.id_reporte).padStart(5, '0')} | Página ${pageNum} de ${totalPages}`)}) Tj`,
+      'ET',
+      'BT',
+      '/F1 6.5 Tf',
+      '0.42 0.45 0.50 rg',
+      '430 16 Td',
+      `(${escapePdfText(emisionStr)}) Tj`,
+      'ET',
+    );
+  };
+
+  const targetSignLines = necesitaSegundaPagina ? [] : streamLines;
+  if (necesitaSegundaPagina) {
+    appendFooter(streamLines, 1);
+    pageStreams.push(streamLines.join('\n'));
+    targetSignLines.push(
+      '0.06 0.16 0.33 rg',
+      '36 732 540 36 re f',
+      '0.06 0.50 0.36 rg',
+      '36 730 540 2 re f',
+      'BT',
+      '/F2 9.5 Tf',
+      '1 1 1 rg',
+      '44 754 Td',
+      `(${escapePdfText(`REPORTE DIARIO DE SUPERVISIÓN — HOJA DE FIRMAS (FOLIO: REP-${String(data.id_reporte).padStart(5, '0')})`)}) Tj`,
+      'ET',
+      'BT',
+      '/F1 7.5 Tf',
+      '0.85 0.90 0.98 rg',
+      '44 741 Td',
+      `(${escapePdfText(`OBRA: [${data.obra.clave_obra}] ${data.obra.nombre_obra}`.substring(0, 96))}) Tj`,
+      'ET',
+    );
+  }
+
+  const firmaBlockY = necesitaSegundaPagina ? 690 : Math.min(currentY, 152);
 
   // 7. DECLARACIÓN Y FIRMAS
-  streamLines.push(
+  targetSignLines.push(
     '0.75 0.78 0.84 RG',
     '0.75 w',
     `36 ${firmaBlockY + 8} m 576 ${firmaBlockY + 8} l S`,
@@ -568,7 +617,7 @@ export function generarPdfReporteDiarioBlob(data: ReportePdfDataClient): PdfResu
     cargo: string,
     cedula: string,
   ) => {
-    streamLines.push(
+    targetSignLines.push(
       '0.98 0.99 1.00 rg',
       `${x} ${boxTopY - firmaHeight} ${firmaWidth} ${firmaHeight} re f`,
       '0.76 0.80 0.86 RG',
@@ -626,38 +675,29 @@ export function generarPdfReporteDiarioBlob(data: ReportePdfDataClient): PdfResu
     residenteCedula,
   );
 
-  // Pie de página
-  streamLines.push(
-    '0.75 0.78 0.82 RG',
-    '0.5 w',
-    '36 26 m 576 26 l S',
-    'BT',
-    '/F1 6.5 Tf',
-    '0.42 0.45 0.50 rg',
-    '36 16 Td',
-    `(${escapePdfText(`Documento oficial generado automáticamente por el Sistema LOPSRM | Folio: REP-${String(data.id_reporte).padStart(5, '0')} | Página 1 de 1`)}) Tj`,
-    'ET',
-    'BT',
-    '/F1 6.5 Tf',
-    '0.42 0.45 0.50 rg',
-    '430 16 Td',
-    `(${escapePdfText(`Emisión: ${new Date().toISOString().substring(0, 19).replace('T', ' ')} hrs`)}) Tj`,
-    'ET',
-  );
+  appendFooter(targetSignLines, totalPages);
+  pageStreams.push(targetSignLines.join('\n'));
 
-  const contentStream = streamLines.join('\n');
   const encoder = new TextEncoder();
-  const streamBytes = encoder.encode(contentStream);
-
   const objects: string[] = [];
+  const pageObjIds = pageStreams.map((_, i) => 5 + i * 2);
   objects.push('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj');
-  objects.push('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj');
   objects.push(
-    '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>\nendobj',
+    `2 0 obj\n<< /Type /Pages /Kids [${pageObjIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageStreams.length} >>\nendobj`,
   );
-  objects.push('4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj');
-  objects.push('5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj');
-  objects.push(`6 0 obj\n<< /Length ${streamBytes.length} >>\nstream\n${contentStream}\nendstream\nendobj`);
+  objects.push('3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj');
+  objects.push('4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj');
+
+  for (let i = 0; i < pageStreams.length; i++) {
+    const pageId = 5 + i * 2;
+    const contentId = pageId + 1;
+    const stream = pageStreams[i];
+    const streamBytes = encoder.encode(stream);
+    objects.push(
+      `${pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>\nendobj`,
+    );
+    objects.push(`${contentId} 0 obj\n<< /Length ${streamBytes.length} >>\nstream\n${stream}\nendstream\nendobj`);
+  }
 
   const header = '%PDF-1.4\n%âãÏÓ\n';
   let offset = encoder.encode(header).length;

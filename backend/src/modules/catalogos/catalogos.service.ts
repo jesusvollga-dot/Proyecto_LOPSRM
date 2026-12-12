@@ -278,6 +278,12 @@ export class CatalogosService {
       }
     }
 
+    await this.validarTechoPresupuestalOriginal(
+      catalogo,
+      idCatalogo,
+      Number(dto.cantidad) * Number(dto.costo_directo_unitario),
+    );
+
     const concepto = this.conceptoRepository.create({
       id_catalogo: catalogo.id_catalogo,
       id_partida: dto.id_partida ?? null,
@@ -396,6 +402,14 @@ export class CatalogosService {
         );
       }
     }
+
+    const cat = await this.validarCatalogoExiste(idCatalogo);
+    const nuevaCant = dto.cantidad ?? concepto.cantidad;
+    const nuevoPu = dto.costo_directo_unitario ?? concepto.costo_directo_unitario;
+    const deltaImporte =
+      Number(nuevaCant) * Number(nuevoPu) -
+      Number(concepto.cantidad) * Number(concepto.costo_directo_unitario);
+    await this.validarTechoPresupuestalOriginal(cat, idCatalogo, deltaImporte);
 
     Object.assign(concepto, dto);
     const saved = await this.conceptoRepository.save(concepto);
@@ -752,6 +766,52 @@ export class CatalogosService {
       }
     }
 
+    // Validación Art. 59 LOPSRM: límite máximo del 25% en monto y plazo
+    if (dto.porcentaje_variacion !== undefined && Number(dto.porcentaje_variacion) > 25) {
+      throw new BadRequestException(
+        'Límite legal superado (Art. 59 LOPSRM): El porcentaje de variación del convenio no puede exceder el 25% del contrato original.',
+      );
+    }
+
+    if (obra.fecha_contrato && dto.fecha_firma < obra.fecha_contrato) {
+      throw new BadRequestException(
+        `Inconsistencia en fechas: La fecha de firma del convenio (${dto.fecha_firma}) no puede ser anterior a la fecha del contrato (${obra.fecha_contrato}).`,
+      );
+    }
+
+    const conveniosPrevios =
+      typeof this.convenioRepository.find === 'function'
+        ? (await this.convenioRepository.find({ where: { id_obra: idObra, activo: true } })) || []
+        : [];
+
+    const presupuestoBase = Number(obra.presupuesto_autorizado || 0);
+    if (presupuestoBase > 0) {
+      const montoAcumulado =
+        conveniosPrevios.reduce((sum, c) => sum + Number(c.monto_adicional || 0), 0) +
+        Number(dto.monto_adicional || 0);
+      const limite25 = presupuestoBase * 0.25;
+      if (montoAcumulado > limite25 + 0.01) {
+        throw new BadRequestException(
+          `Límite legal superado (Art. 59 LOPSRM): La suma acumulada de convenios ($${montoAcumulado.toFixed(2)}) excede el 25% del presupuesto original ($${limite25.toFixed(2)}).`,
+        );
+      }
+    }
+
+    if (obra.fecha_inicio_programada && obra.fecha_termino_programada && Number(dto.dias_ampliacion || 0) > 0) {
+      const inicioMs = new Date(obra.fecha_inicio_programada).getTime();
+      const finMs = new Date(obra.fecha_termino_programada).getTime();
+      const duracionDias = Math.max(1, Math.round((finMs - inicioMs) / 86400000));
+      const diasAcumulados =
+        conveniosPrevios.reduce((sum, c) => sum + Number(c.dias_ampliacion || 0), 0) +
+        Number(dto.dias_ampliacion || 0);
+      const maxDias25 = Math.ceil(duracionDias * 0.25);
+      if (diasAcumulados > maxDias25) {
+        throw new BadRequestException(
+          `Límite legal superado (Art. 59 LOPSRM): La ampliación acumulada de plazo (${diasAcumulados} días) excede el 25% del plazo pactado (${maxDias25} días máx.).`,
+        );
+      }
+    }
+
     const convenio = this.convenioRepository.create({
       id_obra: idObra,
       id_catalogo: dto.id_catalogo ?? null,
@@ -1011,5 +1071,33 @@ export class CatalogosService {
     }
 
     return catalogo;
+  }
+
+  private async validarTechoPresupuestalOriginal(
+    catalogo: Catalogo,
+    idCatalogo: number,
+    incrementoImporte = 0,
+  ): Promise<void> {
+    if (catalogo.tipo_catalogo !== 'ORIGINAL' || !catalogo.id_obra) return;
+    const obra = await this.obraRepository.findOne?.({
+      where: { id_obra: catalogo.id_obra, activo: true },
+    });
+    const presupuesto = Number(obra?.presupuesto_autorizado || 0);
+    if (!obra || presupuesto <= 0) return;
+
+    const conceptos =
+      typeof this.conceptoRepository.find === 'function'
+        ? (await this.conceptoRepository.find({ where: { id_catalogo: idCatalogo, activo: true } })) || []
+        : [];
+    const totalActual = conceptos.reduce(
+      (sum, c) => sum + Number(c.cantidad || 0) * Number(c.costo_directo_unitario || 0),
+      0,
+    );
+    const totalProyectado = totalActual + incrementoImporte;
+    if (totalProyectado > presupuesto + 0.01) {
+      throw new BadRequestException(
+        `El importe acumulado del Catálogo Original ($${totalProyectado.toFixed(2)}) excede el presupuesto autorizado de la obra ($${presupuesto.toFixed(2)}).`,
+      );
+    }
   }
 }

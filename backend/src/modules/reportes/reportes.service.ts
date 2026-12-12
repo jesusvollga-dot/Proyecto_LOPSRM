@@ -59,6 +59,40 @@ export class ReportesService {
       throw new NotFoundException(`La obra con ID ${dto.id_obra} no existe o no se encuentra activa.`);
     }
 
+    if (obra.estatus === 'FINIQUITADA' || obra.estatus === 'SUSPENDIDA') {
+      throw new BadRequestException(
+        `No es posible registrar reportes diarios cuando la obra se encuentra en estatus ${obra.estatus}.`,
+      );
+    }
+
+    // 1b. Validar coherencia temporal de la jornada reportada
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    if (dto.fecha_reporte > todayStr) {
+      throw new BadRequestException(
+        `Inconsistencia en fechas: No se pueden registrar reportes diarios con fecha futura (${dto.fecha_reporte}).`,
+      );
+    }
+    if (obra.fecha_inicio_programada && dto.fecha_reporte < obra.fecha_inicio_programada) {
+      throw new BadRequestException(
+        `Inconsistencia en fechas: La fecha del reporte (${dto.fecha_reporte}) no puede ser anterior al inicio programado de la obra (${obra.fecha_inicio_programada}).`,
+      );
+    }
+    if (dto.fecha_estimada_fin && dto.fecha_estimada_fin < dto.fecha_reporte) {
+      throw new BadRequestException(
+        `Inconsistencia en fechas: La fecha estimada de fin (${dto.fecha_estimada_fin}) no puede ser anterior a la fecha del reporte (${dto.fecha_reporte}).`,
+      );
+    }
+    if (dto.incidencias) {
+      for (const inc of dto.incidencias) {
+        if (inc.fecha_solucion && inc.fecha_solucion < dto.fecha_reporte) {
+          throw new BadRequestException(
+            `Inconsistencia en fechas: La fecha de solución de una incidencia (${inc.fecha_solucion}) no puede preceder a la fecha del reporte (${dto.fecha_reporte}).`,
+          );
+        }
+      }
+    }
+
     // 2. Validar que no exista ya un reporte para esa fecha en la misma obra (Unicidad)
     const reporteExistente = await this.reporteRepository.findOne({
       where: { id_obra: dto.id_obra, fecha_reporte: dto.fecha_reporte },
@@ -78,6 +112,11 @@ export class ReportesService {
       .getOne();
 
     const avanceNuevo = Number(dto.avance_fisico_acumulado ?? 0);
+    if (isNaN(avanceNuevo) || avanceNuevo < 0 || avanceNuevo > 100) {
+      throw new BadRequestException(
+        `El avance físico acumulado (${avanceNuevo}%) debe encontrarse estrictamente entre 0% y 100%.`,
+      );
+    }
     if (ultimoReporte) {
       const avanceAnterior = Number(ultimoReporte.avance_fisico_acumulado);
       if (avanceNuevo < avanceAnterior) {

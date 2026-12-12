@@ -43,6 +43,20 @@ CREATE TABLE IF NOT EXISTS obras (
     clave_obra VARCHAR(50) UNIQUE NOT NULL,
     nombre_obra VARCHAR(255) NOT NULL,
     numero_contrato VARCHAR(100) UNIQUE NOT NULL,
+    fecha_contrato DATE,
+    dependencia_convocante VARCHAR(255) DEFAULT 'DIRECCIÓN GENERAL DE OBRAS PÚBLICAS',
+    razon_social_contratista VARCHAR(255),
+    rfc_contratista VARCHAR(20),
+    registro_iva_contratista VARCHAR(60),
+    registro_cmic_contratista VARCHAR(60),
+    registro_padron_contratista VARCHAR(60),
+    lugar_obra VARCHAR(255),
+    fianza_cumplimiento_num VARCHAR(80),
+    fianza_cumplimiento_fecha DATE,
+    fianza_anticipo_num VARCHAR(80),
+    fianza_anticipo_fecha DATE,
+    fianza_vicios_ocultos_num VARCHAR(80),
+    fianza_vicios_ocultos_fecha DATE,
     presupuesto_autorizado NUMERIC(14, 2) NOT NULL CHECK (presupuesto_autorizado > 0),
     porcentaje_anticipo NUMERIC(5, 2) NOT NULL DEFAULT 30.00 CHECK (porcentaje_anticipo >= 0 AND porcentaje_anticipo <= 30.00),
     fecha_inicio_programada DATE NOT NULL,
@@ -256,8 +270,8 @@ CREATE TABLE IF NOT EXISTS incidencias_reporte (
 );
 
 -- ============================================================================
--- 11. TABLA: ESTIMACIONES Y FLUJO SEMÁFORO
--- Trámite de pago en ciclo perentorio de 15 días naturales y retenciones (RF-15, RF-16, RF-17).
+-- 11. TABLA: ESTIMACIONES Y FLUJO SEMÁFORO (FORMATO CLIENTE ESTIMACION.xls)
+-- Trámite de pago en ciclo perentorio de 15 días naturales y retenciones (Art. 54 LOPSRM, Arts. 127-143 RLOPSRM).
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS estimaciones (
     id_estimacion SERIAL PRIMARY KEY,
@@ -266,10 +280,19 @@ CREATE TABLE IF NOT EXISTS estimaciones (
     numero_estimacion INT NOT NULL CHECK (numero_estimacion > 0),
     periodo_inicio DATE NOT NULL,
     periodo_fin DATE NOT NULL,
-    subtotal NUMERIC(14, 2) NOT NULL DEFAULT 0.00 CHECK (subtotal >= 0),
+    fecha_corte DATE,
+    numero_adendum VARCHAR(80),
+    fecha_adendum DATE,
+    importe_bruto NUMERIC(14, 2) NOT NULL DEFAULT 0.00 CHECK (importe_bruto >= 0),
     amortizacion_anticipo NUMERIC(14, 2) NOT NULL DEFAULT 0.00 CHECK (amortizacion_anticipo >= 0),
+    subtotal NUMERIC(14, 2) NOT NULL DEFAULT 0.00 CHECK (subtotal >= 0),
+    iva NUMERIC(14, 2) NOT NULL DEFAULT 0.00 CHECK (iva >= 0),
     retencion_5_al_millar NUMERIC(14, 2) NOT NULL DEFAULT 0.00 CHECK (retencion_5_al_millar >= 0),
+    retencion_atraso_programa NUMERIC(14, 2) NOT NULL DEFAULT 0.00 CHECK (retencion_atraso_programa >= 0),
+    otras_retenciones NUMERIC(14, 2) NOT NULL DEFAULT 0.00 CHECK (otras_retenciones >= 0),
     total_a_pagar NUMERIC(14, 2) NOT NULL DEFAULT 0.00 CHECK (total_a_pagar >= 0),
+    es_finiquito BOOLEAN NOT NULL DEFAULT FALSE,
+    observaciones TEXT,
     estatus_semaforo VARCHAR(30) NOT NULL DEFAULT 'AMARILLO' 
         CHECK (estatus_semaforo IN ('AMARILLO', 'NARANJA', 'VERDE', 'ROJO')),
     motivo_rechazo TEXT,
@@ -293,6 +316,44 @@ CREATE TABLE IF NOT EXISTS detalle_estimaciones (
     precio_unitario NUMERIC(14, 2) NOT NULL CHECK (precio_unitario >= 0),
     importe_acumulado NUMERIC(14, 2) GENERATED ALWAYS AS (cantidad_ejecutada * precio_unitario) STORED,
     CONSTRAINT uq_estimacion_concepto UNIQUE (id_estimacion, id_concepto)
+);
+
+-- ============================================================================
+-- 12.1 TABLA: ACTAS DE FINIQUITO Y BALANCE FINAL DE OBRA (HU-069, HU-070)
+-- Marco Legal: Arts. 64 y 66 LOPSRM; Arts. 168 a 172 RLOPSRM.
+-- Precálculo y formalización de trabajos ejecutados, saldos y estado de garantías.
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS finiquitos_obra (
+    id_finiquito SERIAL PRIMARY KEY,
+    id_obra INT NOT NULL REFERENCES obras(id_obra) ON DELETE RESTRICT,
+    id_residente INT NOT NULL REFERENCES usuarios(id_usuario) ON DELETE RESTRICT,
+    folio_finiquito VARCHAR(60) UNIQUE NOT NULL,
+    fecha_finiquito DATE NOT NULL,
+    fecha_recepcion_fisica DATE,
+    monto_contrato_original NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    monto_convenios NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    monto_total_autorizado NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    monto_total_estimado NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    anticipo_otorgado NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    anticipo_amortizado NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    saldo_anticipo_por_amortizar NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    retencion_5_al_millar_acumulada NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    retenciones_atraso_acumuladas NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    deductivas_penalizaciones NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    iva_acumulado NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    total_neto_pagado NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    saldo_final_liquidacion NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    avance_fisico_final NUMERIC(6, 2) NOT NULL DEFAULT 0.00,
+    avance_financiero_final NUMERIC(6, 2) NOT NULL DEFAULT 0.00,
+    estatus_fianza_cumplimiento VARCHAR(40) NOT NULL DEFAULT 'LIBERABLE_CONTRA_VICIOS_OCULTOS',
+    estatus_fianza_anticipo VARCHAR(40) NOT NULL DEFAULT 'AMORTIZADA_TOTALMENTE',
+    estatus_fianza_vicios_ocultos VARCHAR(40) NOT NULL DEFAULT 'PENDIENTE',
+    monto_fianza_vicios_ocultos NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    observaciones TEXT,
+    estatus VARCHAR(30) NOT NULL DEFAULT 'PRECALCULO'
+        CHECK (estatus IN ('PRECALCULO', 'FORMALIZADO')),
+    fecha_creacion TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    activo BOOLEAN NOT NULL DEFAULT TRUE
 );
 
 -- ============================================================================
@@ -353,6 +414,7 @@ CREATE INDEX IF NOT EXISTS idx_fotos_reporte ON fotos_reporte(id_reporte);
 CREATE INDEX IF NOT EXISTS idx_incidencias_reporte ON incidencias_reporte(id_reporte);
 CREATE INDEX IF NOT EXISTS idx_incidencias_estatus ON incidencias_reporte(estatus);
 CREATE INDEX IF NOT EXISTS idx_estimaciones_obra ON estimaciones(id_obra);
+CREATE INDEX IF NOT EXISTS idx_finiquitos_obra ON finiquitos_obra(id_obra) WHERE activo = TRUE;
 CREATE INDEX IF NOT EXISTS idx_asignaciones_usuario ON asignaciones_obra(id_usuario) WHERE activo = TRUE;
 CREATE INDEX IF NOT EXISTS idx_documentos_obra ON documentos_repositorio(id_obra) WHERE activo = TRUE;
 CREATE INDEX IF NOT EXISTS idx_documentos_fase ON documentos_repositorio(fase_lopsrm);
