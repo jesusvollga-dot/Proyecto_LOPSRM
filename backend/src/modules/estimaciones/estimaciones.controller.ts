@@ -207,7 +207,12 @@ export class EstimacionesController {
   }
 
   @Patch(':id/semaforo')
-  @Roles(RoleEnum.SUPERVISOR, RoleEnum.RESIDENTE, RoleEnum.ADMINISTRADOR)
+  @Roles(
+    RoleEnum.SUPERINTENDENTE,
+    RoleEnum.SUPERVISOR,
+    RoleEnum.RESIDENTE,
+    RoleEnum.ADMINISTRADOR,
+  )
   @ApiOperation({
     summary: 'Actualizar estatus semáforo de estimación (AMARILLO -> NARANJA -> VERDE / ROJO)',
   })

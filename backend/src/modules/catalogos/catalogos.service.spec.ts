@@ -112,7 +112,7 @@ describe('CatalogosService (Sprint 3 y Sprint 5: HU-014 a HU-033)', () => {
     conceptoRepository = {
       findOne: vi.fn(),
       findOneOrFail: vi.fn(),
-      find: vi.fn(),
+      find: vi.fn().mockResolvedValue([]),
       count: vi.fn(),
       create: vi.fn(),
       save: vi.fn(),
@@ -128,7 +128,7 @@ describe('CatalogosService (Sprint 3 y Sprint 5: HU-014 a HU-033)', () => {
     convenioRepository = {
       findOne: vi.fn(),
       findOneOrFail: vi.fn(),
-      find: vi.fn(),
+      find: vi.fn().mockResolvedValue([]),
       create: vi.fn(),
       save: vi.fn(),
     };
@@ -707,6 +707,81 @@ describe('CatalogosService (Sprint 3 y Sprint 5: HU-014 a HU-033)', () => {
         const historial = await catalogosService.obtenerHistorialCatalogo(2);
         expect(historial).toHaveLength(1);
         expect(historial[0].valor_nuevo).toBe('140');
+      });
+    });
+
+    describe('Validaciones Normativas LOPSRM (Presupuesto Original y Tope 25% Art. 59)', () => {
+      it('debe rechazar agregar concepto al Catálogo ORIGINAL cuando rebasa el presupuesto autorizado de la obra', async () => {
+        catalogoRepository.findOne.mockResolvedValue({
+          id_catalogo: 1,
+          id_obra: 10,
+          tipo_catalogo: 'ORIGINAL',
+          estatus_aprobacion: 'BORRADOR',
+          activo: true,
+        });
+        conceptoRepository.findOne.mockResolvedValue(null);
+        obraRepository.findOne.mockResolvedValue({
+          id_obra: 10,
+          presupuesto_autorizado: 100000,
+          activo: true,
+        });
+        conceptoRepository.find.mockResolvedValue([
+          { id_concepto: 1, cantidad: 10, costo_directo_unitario: 8000, activo: true },
+        ]);
+
+        await expect(
+          catalogosService.crearConcepto(1, {
+            clave_concepto: 'CIM-001',
+            descripcion: 'Concepto que excede presupuesto',
+            unidad_medida: 'M3',
+            cantidad: 10,
+            costo_directo_unitario: 5000, // 80k + 50k = 130k > 100k
+          }),
+        ).rejects.toThrow(BadRequestException);
+      });
+
+      it('debe rechazar convenios que excedan el 25% acumulado del Art. 59 LOPSRM o con firma previa al contrato', async () => {
+        obraRepository.findOne.mockResolvedValue({
+          id_obra: 10,
+          presupuesto_autorizado: 1000000,
+          fecha_contrato: '2026-06-01',
+          activo: true,
+        });
+        convenioRepository.findOne.mockResolvedValue(null);
+        convenioRepository.find.mockResolvedValue([
+          { id_convenio: 1, numero_convenio: 'CONV-01', monto_adicional: 200000, porcentaje_variacion: 20 },
+        ]);
+
+        // Caso 1: porcentaje individual > 25%
+        await expect(
+          catalogosService.crearConvenio(10, 2, {
+            numero_convenio: 'CONV-02',
+            descripcion: 'Excede 25%',
+            fecha_firma: '2026-07-01',
+            porcentaje_variacion: 30,
+          }),
+        ).rejects.toThrow(BadRequestException);
+
+        // Caso 2: firma anterior a la fecha del contrato
+        await expect(
+          catalogosService.crearConvenio(10, 2, {
+            numero_convenio: 'CONV-02',
+            descripcion: 'Firma inválida',
+            fecha_firma: '2026-05-01',
+            porcentaje_variacion: 5,
+          }),
+        ).rejects.toThrow(BadRequestException);
+
+        // Caso 3: acumulado 200k + 100k = 300k > 250k (25% de 1M)
+        await expect(
+          catalogosService.crearConvenio(10, 2, {
+            numero_convenio: 'CONV-02',
+            descripcion: 'Rebasa 25% acumulado',
+            fecha_firma: '2026-07-01',
+            monto_adicional: 100000,
+            porcentaje_variacion: 10,
+          }),
+        ).rejects.toThrow(BadRequestException);
       });
     });
   });

@@ -62,6 +62,14 @@ import { EstimacionesRetencionesModal } from './components/EstimacionesRetencion
 import { DashboardEjecutivoModal } from './components/DashboardEjecutivoModal';
 import { BalanceFiniquitoModal } from './components/BalanceFiniquitoModal';
 
+const getLocalTodayStr = (): string => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
 interface Role {
   id_rol: number;
   nombre_rol: string;
@@ -99,6 +107,19 @@ interface Obra {
   fecha_termino_programada: string;
   estatus: 'EN_EJECUCION' | 'SUSPENDIDA' | 'TERMINADA' | 'FINIQUITADA';
   activo: boolean;
+  dependencia_convocante?: string | null;
+  fecha_contrato?: string | null;
+  lugar_obra?: string | null;
+  razon_social_contratista?: string | null;
+  rfc_contratista?: string | null;
+  registro_iva_contratista?: string | null;
+  registro_cmic_contratista?: string | null;
+  registro_padron_contratista?: string | null;
+  fianza_cumplimiento_num?: string | null;
+  fianza_cumplimiento_fecha?: string | null;
+  fianza_anticipo_num?: string | null;
+  fianza_anticipo_fecha?: string | null;
+  arranque_tecnico_registrado?: boolean;
   asignaciones?: Asignacion[];
 }
 
@@ -655,11 +676,46 @@ export default function App() {
   const [numConvenio, setNumConvenio] = useState('');
   const [tipoConvenio, setTipoConvenio] = useState<'MODIFICATORIO_VOLUMEN' | 'CONCEPTO_EXTRAORDINARIO' | 'PLAZO' | 'MIXTO'>('MODIFICATORIO_VOLUMEN');
   const [descConvenio, setDescConvenio] = useState('');
-  const [fechaFirmaConvenio, setFechaFirmaConvenio] = useState(new Date().toISOString().split('T')[0]);
+  const [fechaFirmaConvenio, setFechaFirmaConvenio] = useState(getLocalTodayStr());
   const [montoConvenio, setMontoConvenio] = useState<number | ''>('');
   const [pctConvenio, setPctConvenio] = useState<number | ''>('');
   const [diasConvenio, setDiasConvenio] = useState<number | ''>(0);
   const [catalogoAsociadoConvenioId, setCatalogoAsociadoConvenioId] = useState<number | ''>('');
+
+  // Filtros multinivel de Catálogo (RF-10 / US-11)
+  const [mostrarFiltrosCatalogo, setMostrarFiltrosCatalogo] = useState(false);
+  const [filtroCatTexto, setFiltroCatTexto] = useState('');
+  const [filtroCatPartidaId, setFiltroCatPartidaId] = useState<number | ''>('');
+  const [filtroCatUnidad, setFiltroCatUnidad] = useState('');
+  const [filtroCatCostoMin, setFiltroCatCostoMin] = useState<string>('');
+  const [filtroCatCostoMax, setFiltroCatCostoMax] = useState<string>('');
+
+  const isArranqueRegistrado = (obra?: Obra | null): boolean =>
+    Boolean(
+      obra &&
+        (obra.arranque_tecnico_registrado ||
+          (obra.razon_social_contratista && obra.rfc_contratista && obra.fianza_cumplimiento_num)),
+    );
+
+  // RF-05 / US-06: Modal de Arranque Técnico de Obra por Residencia
+  const [selectedObraForArranque, setSelectedObraForArranque] = useState<Obra | null>(null);
+  const [isArranqueModalOpen, setIsArranqueModalOpen] = useState(false);
+  const [arranqueSaving, setArranqueSaving] = useState(false);
+  const [arranqueMsg, setArranqueMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [arranqueForm, setArranqueForm] = useState({
+    dependencia_convocante: '',
+    fecha_contrato: '',
+    lugar_obra: '',
+    razon_social_contratista: '',
+    rfc_contratista: '',
+    registro_iva_contratista: '',
+    registro_cmic_contratista: '',
+    registro_padron_contratista: '',
+    fianza_cumplimiento_num: '',
+    fianza_cumplimiento_fecha: '',
+    fianza_anticipo_num: '',
+    fianza_anticipo_fecha: '',
+  });
 
   // Formulario Modificación de Volumen (HU-030/HU-031/HU-033)
   const [conceptoParaModificar, setConceptoParaModificar] = useState<ConceptoItem | null>(null);
@@ -721,8 +777,8 @@ export default function App() {
     'terminos' | 'privacidad' | 'licencias' | 'normatividad' | 'contraloria' | null
   >(null);
 
-  // Fecha actual en formato YYYY-MM-DD para validación de fechas pasadas
-  const todayStr = new Date().toISOString().split('T')[0];
+  // Fecha local actual en formato YYYY-MM-DD para validación de fechas pasadas/futuras
+  const todayStr = getLocalTodayStr();
 
   // =========================================================================
   // Sprint 6: Bitácora y Reportes Diarios de Supervisión (HU-034 a HU-040)
@@ -1147,6 +1203,33 @@ export default function App() {
       return;
     }
 
+    if (fechaContrato && fechaTermino && fechaContrato > fechaTermino) {
+      setAdminActionMsg({
+        type: 'error',
+        text: 'Inconsistencia contractual: La fecha de firma del contrato no puede ser posterior al término programado.',
+      });
+      setLoading(false);
+      return;
+    }
+
+    if (fianzaCumplimientoFecha && fechaTermino && fianzaCumplimientoFecha > fechaTermino) {
+      setAdminActionMsg({
+        type: 'error',
+        text: 'La fecha de la fianza de cumplimiento debe ser anterior o igual al término programado.',
+      });
+      setLoading(false);
+      return;
+    }
+
+    if (fianzaAnticipoFecha && fechaTermino && fianzaAnticipoFecha > fechaTermino) {
+      setAdminActionMsg({
+        type: 'error',
+        text: 'La fecha de la fianza de anticipo debe ser anterior o igual al término programado.',
+      });
+      setLoading(false);
+      return;
+    }
+
     try {
       const res = await fetch('/api/v1/obras', {
         method: 'POST',
@@ -1391,10 +1474,94 @@ export default function App() {
     setSelectedObraForCatalogo(obra);
     setCatalogoMsg(null);
     setCatalogoModalTab('CATALOGOS');
+    setFiltroCatTexto('');
+    setFiltroCatPartidaId('');
+    setFiltroCatUnidad('');
+    setFiltroCatCostoMin('');
+    setFiltroCatCostoMax('');
     fetchCatalogoPorObra(obra.id_obra);
     fetchTodosCatalogos(obra.id_obra);
     fetchConvenios(obra.id_obra);
     fetchAuditoria(obra.id_obra);
+  };
+
+  // RF-05 / US-06: Apertura y guardado del formulario único de arranque técnico por Residencia
+  const openArranqueModal = (obra: Obra) => {
+    setSelectedObraForArranque(obra);
+    setArranqueMsg(null);
+    setArranqueForm({
+      dependencia_convocante: obra.dependencia_convocante || '',
+      fecha_contrato: obra.fecha_contrato || '',
+      lugar_obra: obra.lugar_obra || '',
+      razon_social_contratista: obra.razon_social_contratista || '',
+      rfc_contratista: obra.rfc_contratista || '',
+      registro_iva_contratista: obra.registro_iva_contratista || '',
+      registro_cmic_contratista: obra.registro_cmic_contratista || '',
+      registro_padron_contratista: obra.registro_padron_contratista || '',
+      fianza_cumplimiento_num: obra.fianza_cumplimiento_num || '',
+      fianza_cumplimiento_fecha: obra.fianza_cumplimiento_fecha || '',
+      fianza_anticipo_num: obra.fianza_anticipo_num || '',
+      fianza_anticipo_fecha: obra.fianza_anticipo_fecha || '',
+    });
+    setIsArranqueModalOpen(true);
+  };
+
+  const handleGuardarArranqueTecnico = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || !selectedObraForArranque) return;
+    if (
+      arranqueForm.fecha_contrato &&
+      selectedObraForArranque.fecha_termino_programada &&
+      arranqueForm.fecha_contrato > selectedObraForArranque.fecha_termino_programada
+    ) {
+      setArranqueMsg({
+        type: 'error',
+        text: 'La fecha del contrato no puede ser posterior al término programado de la obra.',
+      });
+      return;
+    }
+
+    setArranqueSaving(true);
+    setArranqueMsg(null);
+    try {
+      const res = await fetch(`/api/v1/obras/${selectedObraForArranque.id_obra}/arranque`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          dependencia_convocante: arranqueForm.dependencia_convocante.trim(),
+          fecha_contrato: arranqueForm.fecha_contrato || undefined,
+          lugar_obra: arranqueForm.lugar_obra.trim(),
+          razon_social_contratista: arranqueForm.razon_social_contratista.trim(),
+          rfc_contratista: arranqueForm.rfc_contratista.trim().toUpperCase(),
+          registro_iva_contratista: arranqueForm.registro_iva_contratista.trim() || undefined,
+          registro_cmic_contratista: arranqueForm.registro_cmic_contratista.trim() || undefined,
+          registro_padron_contratista: arranqueForm.registro_padron_contratista.trim() || undefined,
+          fianza_cumplimiento_num: arranqueForm.fianza_cumplimiento_num.trim(),
+          fianza_cumplimiento_fecha: arranqueForm.fianza_cumplimiento_fecha || undefined,
+          fianza_anticipo_num: arranqueForm.fianza_anticipo_num.trim() || undefined,
+          fianza_anticipo_fecha: arranqueForm.fianza_anticipo_fecha || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setArranqueMsg({ type: 'error', text: data.message || 'No se pudo guardar el arranque técnico.' });
+      } else {
+        setSelectedObraForArranque(data);
+        setObrasList((prev) => prev.map((o) => (o.id_obra === data.id_obra ? { ...o, ...data } : o)));
+        setMyWorksList((prev) => prev.map((o) => (o.id_obra === data.id_obra ? { ...o, ...data } : o)));
+        setArranqueMsg({
+          type: 'success',
+          text: 'Arranque técnico formalizado conforme al RF-05 / Art. 53 LOPSRM.',
+        });
+      }
+    } catch {
+      setArranqueMsg({ type: 'error', text: 'Error de red al guardar el arranque técnico.' });
+    } finally {
+      setArranqueSaving(false);
+    }
   };
 
   // Crear catálogo original en borrador
@@ -1708,10 +1875,35 @@ export default function App() {
     }
   };
 
-  // HU-029: Registrar convenio relacionado con volumen
+  // HU-029: Registrar convenio relacionado con volumen (Tope legal Art. 59 LOPSRM = 25%)
   const handleCrearConvenio = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!token || !selectedObraForCatalogo) return;
+    const pctNum = Number(pctConvenio) || 0;
+    const montoNum = Number(montoConvenio) || 0;
+    if (pctNum < 0 || pctNum > 25) {
+      setCatalogoMsg({
+        type: 'error',
+        text: 'Infracción Art. 59 LOPSRM: El porcentaje de variación de un convenio modificatorio no puede exceder el 25% del monto original.',
+      });
+      return;
+    }
+    if (selectedObraForCatalogo.fecha_contrato && fechaFirmaConvenio < selectedObraForCatalogo.fecha_contrato) {
+      setCatalogoMsg({
+        type: 'error',
+        text: `La fecha de firma (${fechaFirmaConvenio}) no puede ser anterior a la fecha del contrato (${selectedObraForCatalogo.fecha_contrato}).`,
+      });
+      return;
+    }
+    const ptoBase = Number(selectedObraForCatalogo.presupuesto_autorizado) || 0;
+    const acumuladoMontoPrevio = conveniosLista.reduce((acc, cv) => acc + (Number(cv.monto_adicional) || 0), 0);
+    if (ptoBase > 0 && acumuladoMontoPrevio + montoNum > ptoBase * 0.25 + 0.01) {
+      setCatalogoMsg({
+        type: 'error',
+        text: `Infracción Art. 59 LOPSRM: El monto acumulado de convenios (${formatMoney(acumuladoMontoPrevio + montoNum)}) rebasa el tope legal del 25% (${formatMoney(ptoBase * 0.25)}).`,
+      });
+      return;
+    }
     try {
       const payload: any = {
         numero_convenio: numConvenio.trim().toUpperCase(),
@@ -1945,6 +2137,33 @@ export default function App() {
 
     if (!reporteActividades.trim()) {
       setBitacoraMsg({ type: 'error', text: 'La descripción de actividades realizadas es obligatoria.' });
+      return;
+    }
+
+    if (reporteFecha > todayStr) {
+      setBitacoraMsg({
+        type: 'error',
+        text: `La fecha del reporte diario (${reporteFecha}) no puede ser futura respecto al día en curso (${todayStr}).`,
+      });
+      return;
+    }
+
+    const obraReporteRef = (obrasList.length > 0 ? obrasList : myWorksList).find(
+      (item) => item.id_obra === Number(reporteObraId),
+    );
+    if (obraReporteRef?.fecha_inicio_programada && reporteFecha < obraReporteRef.fecha_inicio_programada) {
+      setBitacoraMsg({
+        type: 'error',
+        text: `La fecha del reporte diario (${reporteFecha}) no puede ser anterior al inicio programado (${obraReporteRef.fecha_inicio_programada}).`,
+      });
+      return;
+    }
+
+    if (reporteAvanceFisico !== '' && (Number(reporteAvanceFisico) < 0 || Number(reporteAvanceFisico) > 100)) {
+      setBitacoraMsg({
+        type: 'error',
+        text: 'El avance físico acumulado debe estar comprendido estrictamente entre 0% y 100%.',
+      });
       return;
     }
 
@@ -3491,6 +3710,15 @@ export default function App() {
 
                                 <div className="flex flex-wrap items-center gap-2">
                                   <button
+                                    onClick={() => openArranqueModal(obra)}
+                                    className="px-3.5 py-2 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold transition flex items-center space-x-1 shadow-sm"
+                                    title="Consultar o registrar el arranque técnico contractual y fianzas (RF-05)"
+                                  >
+                                    <ShieldCheck className="w-3.5 h-3.5" />
+                                    <span>Arranque Técnico</span>
+                                  </button>
+
+                                  <button
                                     onClick={() => openCatalogoModal(obra)}
                                     className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center space-x-1 shadow-sm"
                                     title="Consultar y estructurar el catálogo de conceptos del contrato"
@@ -4264,8 +4492,24 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="mt-6 pt-6 border-t border-slate-100 text-xs text-slate-600 leading-relaxed bg-slate-50 p-4 rounded-xl border border-slate-200">
-                <strong>Atribución Legal de su Rol:</strong> {currentUser.rol?.descripcion}
+              <div className="mt-6 pt-6 border-t border-slate-100 text-xs text-slate-600 leading-relaxed bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
+                <div>
+                  <strong>Atribución Legal de su Rol:</strong> {currentUser.rol?.descripcion}
+                </div>
+                <div className="flex flex-wrap gap-2 pt-1 text-[11px]">
+                  <span className="px-2.5 py-1 rounded-md bg-white border border-slate-200 font-semibold text-slate-700">
+                    Marco Aplicable: LOPSRM & RLOPSRM
+                  </span>
+                  <span className="px-2.5 py-1 rounded-md bg-white border border-slate-200 font-semibold text-slate-700">
+                    Anticipo Máximo: 30% (Art. 50 LOPSRM)
+                  </span>
+                  <span className="px-2.5 py-1 rounded-md bg-white border border-slate-200 font-semibold text-slate-700">
+                    Convenio Máximo: 25% (Art. 59 LOPSRM)
+                  </span>
+                  <span className="px-2.5 py-1 rounded-md bg-white border border-slate-200 font-semibold text-slate-700">
+                    SFP 5 al Millar (Art. 191 LFD)
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -4401,6 +4645,20 @@ export default function App() {
                           </div>
 
                           <div className="pt-2 border-t border-slate-100 space-y-2">
+                            {(currentUser.rol?.nombre_rol === 'RESIDENTE' ||
+                              currentUser.rol?.nombre_rol === 'ADMINISTRADOR') && (
+                              <button
+                                onClick={() => openArranqueModal(obra)}
+                                className="w-full py-2 px-3 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold transition flex items-center justify-center space-x-1.5 shadow-xs"
+                              >
+                                <ShieldCheck className="w-3.5 h-3.5" />
+                                <span>
+                                  {isArranqueRegistrado(obra)
+                                    ? 'Arranque Técnico (Registrado)'
+                                    : 'Arranque Técnico de Obra'}
+                                </span>
+                              </button>
+                            )}
                             <button
                               onClick={() => openCatalogoModal(obra)}
                               className="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center justify-center space-x-1.5 shadow-xs"
@@ -6006,6 +6264,12 @@ export default function App() {
                     <input
                       type="date"
                       required
+                      max={todayStr}
+                      min={
+                        (obrasList.length > 0 ? obrasList : myWorksList).find(
+                          (item) => item.id_obra === Number(reporteObraId),
+                        )?.fecha_inicio_programada || undefined
+                      }
                       value={reporteFecha}
                       onChange={(e) => setReporteFecha(e.target.value)}
                       className="w-full p-2.5 rounded-lg border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-indigo-500"
@@ -9336,6 +9600,141 @@ export default function App() {
                     </div>
                   </div>
 
+                  {/* RF-10 / US-11: Búsqueda predictiva y filtros multinivel + cobertura presupuestal */}
+                  {(() => {
+                    const importeTotalCat = (catalogoActual.conceptos || []).reduce(
+                      (acc, c) => acc + (Number(c.importe_costo_directo) || Number(c.cantidad) * Number(c.costo_directo_unitario)),
+                      0,
+                    );
+                    const ptoMax = Number(selectedObraForCatalogo?.presupuesto_autorizado) || 0;
+                    const pctUsoPto = ptoMax > 0 ? Math.min(100, (importeTotalCat / ptoMax) * 100) : 0;
+                    const excesoOriginal =
+                      catalogoActual.tipo_catalogo === 'ORIGINAL' && ptoMax > 0 && importeTotalCat > ptoMax + 0.01;
+                    const unidadesUnicas = Array.from(
+                      new Set((catalogoActual.conceptos || []).map((c) => c.unidad_medida).filter(Boolean)),
+                    ).sort();
+
+                    return (
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5 text-xs">
+                        {ptoMax > 0 && (
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="font-semibold text-slate-700">
+                                Cobertura del Presupuesto Autorizado ({catalogoActual.tipo_catalogo})
+                              </span>
+                              <span
+                                className={`font-mono font-bold ${
+                                  excesoOriginal ? 'text-rose-700' : 'text-emerald-700'
+                                }`}
+                              >
+                                {formatMoney(importeTotalCat)} / {formatMoney(ptoMax)} (
+                                {ptoMax > 0 ? ((importeTotalCat / ptoMax) * 100).toFixed(2) : '0.00'}%)
+                              </span>
+                            </div>
+                            <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                              <div
+                                className={`h-full transition-all ${
+                                  excesoOriginal ? 'bg-rose-600' : 'bg-emerald-600'
+                                }`}
+                                style={{ width: `${pctUsoPto}%` }}
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex-1 min-w-[220px] relative">
+                            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                            <input
+                              type="text"
+                              value={filtroCatTexto}
+                              onChange={(e) => setFiltroCatTexto(e.target.value)}
+                              placeholder="Buscar clave o descripción de concepto..."
+                              className="w-full pl-8 pr-2.5 py-1.5 rounded-lg border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-blue-500 text-xs"
+                            />
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => setMostrarFiltrosCatalogo((v) => !v)}
+                            className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs transition"
+                          >
+                            {mostrarFiltrosCatalogo ? 'Ocultar Filtros Avanzados' : 'Filtros Avanzados'}
+                          </button>
+
+                          {(filtroCatTexto || filtroCatPartidaId || filtroCatUnidad || filtroCatCostoMin || filtroCatCostoMax) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFiltroCatTexto('');
+                                setFiltroCatPartidaId('');
+                                setFiltroCatUnidad('');
+                                setFiltroCatCostoMin('');
+                                setFiltroCatCostoMax('');
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold whitespace-nowrap"
+                              title="Limpiar filtros"
+                            >
+                              Limpiar
+                            </button>
+                          )}
+                        </div>
+
+                        {mostrarFiltrosCatalogo && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 items-center pt-1">
+                            <select
+                              aria-label="Filtrar por partida"
+                              value={filtroCatPartidaId}
+                              onChange={(e) => setFiltroCatPartidaId(e.target.value ? Number(e.target.value) : '')}
+                              className="py-1.5 px-2.5 rounded-lg border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-blue-500 text-xs"
+                            >
+                              <option value="">Todas las Partidas</option>
+                              {(catalogoActual.partidas || []).map((p) => (
+                                <option key={p.id_partida} value={p.id_partida}>
+                                  {p.codigo_partida} - {p.nombre_partida}
+                                </option>
+                              ))}
+                            </select>
+
+                            <select
+                              aria-label="Filtrar por unidad"
+                              value={filtroCatUnidad}
+                              onChange={(e) => setFiltroCatUnidad(e.target.value)}
+                              className="py-1.5 px-2.5 rounded-lg border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-blue-500 text-xs"
+                            >
+                              <option value="">Todas las Unidades</option>
+                              {unidadesUnicas.map((u) => (
+                                <option key={u} value={u}>
+                                  Unidad: {u}
+                                </option>
+                              ))}
+                            </select>
+
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={filtroCatCostoMin}
+                              onChange={(e) => setFiltroCatCostoMin(e.target.value)}
+                              placeholder="P.U. mín ($)"
+                              className="py-1.5 px-2.5 rounded-lg border border-slate-300 bg-white font-mono outline-none focus:ring-2 focus:ring-blue-500 text-xs"
+                            />
+
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={filtroCatCostoMax}
+                              onChange={(e) => setFiltroCatCostoMax(e.target.value)}
+                              placeholder="P.U. máx ($)"
+                              className="py-1.5 px-2.5 rounded-lg border border-slate-300 bg-white font-mono outline-none focus:ring-2 focus:ring-blue-500 text-xs"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
                   {/* Árbol y Tabla Jerárquica de Partidas, Subpartidas y Conceptos */}
                   <div className="space-y-4 pt-2">
                     {(!catalogoActual.partidas || catalogoActual.partidas.length === 0) ? (
@@ -9347,10 +9746,33 @@ export default function App() {
                         </p>
                       </div>
                     ) : (
-                      catalogoActual.partidas.map((partida) => {
-                        const conceptosPartida = (catalogoActual.conceptos || []).filter(
-                          (c) => c.id_partida === partida.id_partida || c.partida === partida.nombre_partida,
+                      catalogoActual.partidas
+                        .filter((p) => !filtroCatPartidaId || p.id_partida === Number(filtroCatPartidaId))
+                        .map((partida) => {
+                        const importeTotalGlobal = (catalogoActual.conceptos || []).reduce(
+                          (acc, c) =>
+                            acc + (Number(c.importe_costo_directo) || Number(c.cantidad) * Number(c.costo_directo_unitario)),
+                          0,
                         );
+                        const textoLower = filtroCatTexto.trim().toLowerCase();
+                        const minPu = filtroCatCostoMin !== '' ? Number(filtroCatCostoMin) : null;
+                        const maxPu = filtroCatCostoMax !== '' ? Number(filtroCatCostoMax) : null;
+
+                        const conceptosPartida = (catalogoActual.conceptos || []).filter((c) => {
+                          if (c.id_partida !== partida.id_partida && c.partida !== partida.nombre_partida) return false;
+                          if (textoLower) {
+                            const matchText =
+                              c.clave_concepto.toLowerCase().includes(textoLower) ||
+                              c.descripcion.toLowerCase().includes(textoLower) ||
+                              (c.subpartida || '').toLowerCase().includes(textoLower);
+                            if (!matchText) return false;
+                          }
+                          if (filtroCatUnidad && c.unidad_medida !== filtroCatUnidad) return false;
+                          const pu = Number(c.costo_directo_unitario);
+                          if (minPu !== null && pu < minPu) return false;
+                          if (maxPu !== null && pu > maxPu) return false;
+                          return true;
+                        });
                         const subpartidasPartida = partida.subpartidas || [];
                         const subtotalPartida = conceptosPartida.reduce(
                           (acc, c) => acc + Number(c.importe_costo_directo || c.cantidad * c.costo_directo_unitario || 0),
@@ -9422,6 +9844,7 @@ export default function App() {
                                       <th className="py-2.5 px-3 font-semibold text-right">Cantidad</th>
                                       <th className="py-2.5 px-3 font-semibold text-right">P.U. ($)</th>
                                       <th className="py-2.5 px-4 font-semibold text-right">Importe ($)</th>
+                                      <th className="py-2.5 px-3 font-semibold text-right">% Incidencia</th>
                                       <th className="py-2.5 px-3 font-semibold text-center">Acciones</th>
                                     </tr>
                                   </thead>
@@ -9465,6 +9888,11 @@ export default function App() {
                                           </td>
                                           <td className="py-2.5 px-4 font-mono font-bold text-right text-emerald-800 whitespace-nowrap">
                                             {formatMoney(importeCalculado)}
+                                          </td>
+                                          <td className="py-2.5 px-3 font-mono text-right text-slate-600 whitespace-nowrap">
+                                            {importeTotalGlobal > 0
+                                              ? `${((importeCalculado / importeTotalGlobal) * 100).toFixed(2)}%`
+                                              : '0.00%'}
                                           </td>
                                           <td className="py-2.5 px-3 text-center whitespace-nowrap">
                                             <div className="flex items-center justify-center space-x-1.5">
@@ -10001,6 +10429,306 @@ export default function App() {
                 Entendido y Cerrar
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal RF-05 / US-06: Arranque Técnico Contractual por Residencia */}
+      {isArranqueModalOpen && selectedObraForArranque && (
+        <div
+          className="fixed inset-0 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 z-50"
+          style={{ zIndex: 60 }}
+        >
+          <div className="bg-white rounded-2xl max-w-3xl w-full p-6 shadow-2xl border border-slate-200 overflow-y-auto max-h-[90vh]">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-slate-700" />
+                  <span>Arranque Técnico Contractual de Obra (RF-05)</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {selectedObraForArranque.clave_obra} — {selectedObraForArranque.nombre_obra}
+                </p>
+              </div>
+              <button
+                onClick={() => setIsArranqueModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {isArranqueRegistrado(selectedObraForArranque) &&
+              currentUser?.rol?.nombre_rol !== 'ADMINISTRADOR' && (
+                <div className="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
+                  <Lock className="w-4 h-4 shrink-0" />
+                  <span>
+                    Registro inicial único formalizado. Conforme al RF-05, solo el Administrador puede autorizar correcciones posteriores.
+                  </span>
+                </div>
+              )}
+
+            {arranqueMsg && (
+              <div
+                className={`mt-3 p-3 rounded-xl text-xs font-medium flex items-center gap-2 ${
+                  arranqueMsg.type === 'success'
+                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                    : 'bg-rose-50 text-rose-800 border border-rose-200'
+                }`}
+              >
+                {arranqueMsg.type === 'success' ? (
+                  <CheckCircle className="w-4 h-4 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                )}
+                <span>{arranqueMsg.text}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleGuardarArranqueTecnico} className="mt-4 space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Dependencia Convocante *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    disabled={
+                      isArranqueRegistrado(selectedObraForArranque) &&
+                      currentUser?.rol?.nombre_rol !== 'ADMINISTRADOR'
+                    }
+                    value={arranqueForm.dependencia_convocante}
+                    onChange={(e) =>
+                      setArranqueForm({ ...arranqueForm, dependencia_convocante: e.target.value })
+                    }
+                    placeholder="Secretaría de Obras y Servicios CDMX"
+                    className="w-full p-2 rounded-lg border border-slate-300 disabled:bg-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Fecha del Contrato
+                  </label>
+                  <input
+                    type="date"
+                    max={selectedObraForArranque.fecha_termino_programada || undefined}
+                    disabled={
+                      isArranqueRegistrado(selectedObraForArranque) &&
+                      currentUser?.rol?.nombre_rol !== 'ADMINISTRADOR'
+                    }
+                    value={arranqueForm.fecha_contrato}
+                    onChange={(e) =>
+                      setArranqueForm({ ...arranqueForm, fecha_contrato: e.target.value })
+                    }
+                    className="w-full p-2 rounded-lg border border-slate-300 disabled:bg-slate-100"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Ubicación / Frente de Obra *
+                </label>
+                <input
+                  type="text"
+                  required
+                  disabled={
+                    Boolean(selectedObraForArranque.arranque_tecnico_registrado) &&
+                    currentUser?.rol?.nombre_rol !== 'ADMINISTRADOR'
+                  }
+                  value={arranqueForm.lugar_obra}
+                  onChange={(e) => setArranqueForm({ ...arranqueForm, lugar_obra: e.target.value })}
+                  placeholder="Alcaldía Iztapalapa, Ciudad de México"
+                  className="w-full p-2 rounded-lg border border-slate-300 disabled:bg-slate-100"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Razón Social de la Contratista *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    disabled={
+                      isArranqueRegistrado(selectedObraForArranque) &&
+                      currentUser?.rol?.nombre_rol !== 'ADMINISTRADOR'
+                    }
+                    value={arranqueForm.razon_social_contratista}
+                    onChange={(e) =>
+                      setArranqueForm({ ...arranqueForm, razon_social_contratista: e.target.value })
+                    }
+                    placeholder="Constructora Metropolitana S.A. de C.V."
+                    className="w-full p-2 rounded-lg border border-slate-300 disabled:bg-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    RFC Contratista *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    disabled={
+                      isArranqueRegistrado(selectedObraForArranque) &&
+                      currentUser?.rol?.nombre_rol !== 'ADMINISTRADOR'
+                    }
+                    value={arranqueForm.rfc_contratista}
+                    onChange={(e) =>
+                      setArranqueForm({ ...arranqueForm, rfc_contratista: e.target.value.toUpperCase() })
+                    }
+                    placeholder="CME210412AB1"
+                    className="w-full p-2 rounded-lg border border-slate-300 font-mono uppercase disabled:bg-slate-100"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Registro IVA</label>
+                  <input
+                    type="text"
+                    disabled={
+                      isArranqueRegistrado(selectedObraForArranque) &&
+                      currentUser?.rol?.nombre_rol !== 'ADMINISTRADOR'
+                    }
+                    value={arranqueForm.registro_iva_contratista}
+                    onChange={(e) =>
+                      setArranqueForm({ ...arranqueForm, registro_iva_contratista: e.target.value })
+                    }
+                    className="w-full p-2 rounded-lg border border-slate-300 disabled:bg-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Registro CMIC</label>
+                  <input
+                    type="text"
+                    disabled={
+                      isArranqueRegistrado(selectedObraForArranque) &&
+                      currentUser?.rol?.nombre_rol !== 'ADMINISTRADOR'
+                    }
+                    value={arranqueForm.registro_cmic_contratista}
+                    onChange={(e) =>
+                      setArranqueForm({ ...arranqueForm, registro_cmic_contratista: e.target.value })
+                    }
+                    className="w-full p-2 rounded-lg border border-slate-300 disabled:bg-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Padrón Local</label>
+                  <input
+                    type="text"
+                    disabled={
+                      isArranqueRegistrado(selectedObraForArranque) &&
+                      currentUser?.rol?.nombre_rol !== 'ADMINISTRADOR'
+                    }
+                    value={arranqueForm.registro_padron_contratista}
+                    onChange={(e) =>
+                      setArranqueForm({ ...arranqueForm, registro_padron_contratista: e.target.value })
+                    }
+                    className="w-full p-2 rounded-lg border border-slate-300 disabled:bg-slate-100"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Póliza Fianza de Cumplimiento *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    disabled={
+                      isArranqueRegistrado(selectedObraForArranque) &&
+                      currentUser?.rol?.nombre_rol !== 'ADMINISTRADOR'
+                    }
+                    value={arranqueForm.fianza_cumplimiento_num}
+                    onChange={(e) =>
+                      setArranqueForm({ ...arranqueForm, fianza_cumplimiento_num: e.target.value })
+                    }
+                    placeholder="FIA-CUMP-2026-001"
+                    className="w-full p-2 rounded-lg border border-slate-300 font-mono disabled:bg-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Fecha Fianza Cumplimiento
+                  </label>
+                  <input
+                    type="date"
+                    max={selectedObraForArranque.fecha_termino_programada || undefined}
+                    disabled={
+                      isArranqueRegistrado(selectedObraForArranque) &&
+                      currentUser?.rol?.nombre_rol !== 'ADMINISTRADOR'
+                    }
+                    value={arranqueForm.fianza_cumplimiento_fecha}
+                    onChange={(e) =>
+                      setArranqueForm({ ...arranqueForm, fianza_cumplimiento_fecha: e.target.value })
+                    }
+                    className="w-full p-2 rounded-lg border border-slate-300 disabled:bg-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Póliza Fianza de Anticipo
+                  </label>
+                  <input
+                    type="text"
+                    disabled={
+                      isArranqueRegistrado(selectedObraForArranque) &&
+                      currentUser?.rol?.nombre_rol !== 'ADMINISTRADOR'
+                    }
+                    value={arranqueForm.fianza_anticipo_num}
+                    onChange={(e) =>
+                      setArranqueForm({ ...arranqueForm, fianza_anticipo_num: e.target.value })
+                    }
+                    placeholder="FIA-ANT-2026-001"
+                    className="w-full p-2 rounded-lg border border-slate-300 font-mono disabled:bg-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Fecha Fianza Anticipo
+                  </label>
+                  <input
+                    type="date"
+                    max={selectedObraForArranque.fecha_termino_programada || undefined}
+                    disabled={
+                      isArranqueRegistrado(selectedObraForArranque) &&
+                      currentUser?.rol?.nombre_rol !== 'ADMINISTRADOR'
+                    }
+                    value={arranqueForm.fianza_anticipo_fecha}
+                    onChange={(e) =>
+                      setArranqueForm({ ...arranqueForm, fianza_anticipo_fecha: e.target.value })
+                    }
+                    className="w-full p-2 rounded-lg border border-slate-300 disabled:bg-slate-100"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsArranqueModalOpen(false)}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50"
+                >
+                  Cerrar
+                </button>
+                {(!isArranqueRegistrado(selectedObraForArranque) ||
+                  currentUser?.rol?.nombre_rol === 'ADMINISTRADOR') && (
+                  <button
+                    type="submit"
+                    disabled={arranqueSaving}
+                    className="px-5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold disabled:opacity-50"
+                  >
+                    {arranqueSaving ? 'Guardando...' : 'Guardar Arranque Técnico'}
+                  </button>
+                )}
+              </div>
+            </form>
           </div>
         </div>
       )}

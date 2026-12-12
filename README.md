@@ -38,19 +38,19 @@ Consulta las guías individuales en cada una de las 5 carpetas principales para 
 
 ## 🚀 Estado de Desarrollo de la Plataforma (Metodología SCRUM)
 
-El sistema de software implementa un ciclo de 10 Sprints bajo el marco de la LOPSRM / RLOPSRM. **Actualmente el proyecto abarca hasta el Sprint 7 completado al 100%:**
+El sistema de software implementa un ciclo de 10 Sprints bajo el marco de la LOPSRM / RLOPSRM. **Actualmente el proyecto abarca hasta el Sprint 9 completado al 100%:**
 
 | Sprint | Épica / Alcance | Historias de Usuario | Estatus | Entregables y Pruebas |
 | :--- | :--- | :--- | :---: | :--- |
 | **Sprint 1** | **Autenticación y Seguridad RBAC** | HU-001 a HU-006 | ✅ Concluido | Módulo Auth/Users, 5 roles normativos, JWT, Guardias RBAC. |
-| **Sprint 2** | **Gestión de Obras y Cuadrillas** | HU-007 a HU-013 | ✅ Concluido | Registro de obras, asignación de superintendente y supervisor, validaciones de anticipo (máx 30% Art. 50 LOPSRM) y fechas. |
-| **Sprint 3** | **Catálogo Original e Inmutabilidad** | HU-014 a HU-019 | ✅ Concluido | Partidas, subpartidas, conceptos con clave única, cálculo automático de importes, bloqueo formal e inmutabilidad legal (Art. 59 LOPSRM). |
-| **Sprint 4** | **Estimaciones y Generadores** | HU-020 a HU-026 | ✅ Concluido | Volúmenes de obra, amortización de anticipo y 5 al millar. |
-| **Sprint 5** | **Catálogos Modificados, Extraordinarios y Auditoría** | HU-027 a HU-033 | ✅ Concluido | Catálogo modificado versionado, conceptos extraordinarios, convenios de volumen (Art. 59 LOPSRM), trazabilidad de usuario/fecha y bitácora pericial inmutable. |
-| **Sprint 6** | **Reporte Diario de Supervisión y Bitácora** | HU-034 a HU-040 | ✅ Concluido | Bitácora de obra (Arts. 122 a 126 RLOPSRM), condiciones climáticas, checklists de seguridad y EPP, desglose de cuadrillas y maquinaria, evidencia fotográfica y avance acumulado no decreciente. |
-| **Sprint 7** | **Avance, Interferencias y Fotografías** | HU-041 a HU-046 | ✅ Concluido | Gestión de problemas/interferencias con mitigación y estatus, avance físico acumulado $0-100\%$, regla monotónica no decreciente ($Avance_t \ge Avance_{t-1}$), histórico cronológico con incremento diario ($\Delta\%$), evidencia estandarizada con regla de exactamente 6 fotografías, y galería fotográfica pericial interactiva con zoom progresivo (81/81 pruebas backend y 22/22 pruebas frontend aprobadas). |
-| **Sprint 8** | **PDF Oficial de Supervisión y Repositorio Digital** | HU-047 a HU-053 | ✅ Concluido | Generación automática de reporte diario en PDF (< 3.0 s), bloqueo de carga externa de PDF en bitácora y repositorio digital SHA-256. |
-| **Sprint 9** | **Retenciones, Estimaciones (`ESTIMACION.xls`), Dashboard Ejecutivo y Finiquito** | HU-062 a HU-070 | ✅ Concluido | Amortización de anticipo (Art. 143 RLOPSRM), 5 al millar (0.5% SFP), formato cliente de 3 hojas (`ESTIMACION.xls`), Dashboard Ejecutivo, Curva S, Balance Final y Precálculo de Acta de Finiquito (Arts. 64 y 66 LOPSRM). |
+| **Sprint 2** | **Gestión de Obras y Cuadrillas** | HU-007 a HU-013 | ✅ Concluido | Registro de obras, asignación de terna técnica, anticipo máximo 30% (Art. 50 LOPSRM) y arranque técnico (RF-05). |
+| **Sprint 3** | **Catálogo Original e Inmutabilidad** | HU-014 a HU-019 | ✅ Concluido | Partidas, subpartidas, conceptos con clave única, techo presupuestal, búsqueda/filtros multinivel (RF-10), bloqueo e inmutabilidad. |
+| **Sprint 4** | **Estimaciones y Generadores** | HU-020 a HU-026 | ✅ Concluido | Estructura base de volúmenes de obra, generadores y acumulados por concepto. |
+| **Sprint 5** | **Catálogos Modificados, Extraordinarios y Auditoría** | HU-027 a HU-033 | ✅ Concluido | Catálogo modificado versionado, conceptos extraordinarios, convenios con tope legal 25% (Art. 59 LOPSRM) y bitácora inmutable. |
+| **Sprint 6** | **Reporte Diario de Supervisión y Bitácora** | HU-034 a HU-040 | ✅ Concluido | Bitácora diaria (Arts. 122-126 RLOPSRM), clima, checklists de seguridad y EPP, cuadrillas/maquinaria y validaciones de fechas. |
+| **Sprint 7** | **Avance, Interferencias y Fotografías** | HU-041 a HU-046 | ✅ Concluido | Interferencias, avance físico monotónico ($0-100\%$), histórico diario, exactamente 6 fotografías y galería pericial con zoom. |
+| **Sprint 8** | **PDF Oficial de Supervisión y Repositorio Digital** | HU-047 a HU-053 | ✅ Concluido | Reporte diario PDF multipágina (< 3.0 s), bloqueo de carga PDF externa en bitácora y repositorio digital con hash SHA-256. |
+| **Sprint 9** | **Ciclo de Estimaciones, Semáforo (15 Días) y `ESTIMACION.xls`** | US-24 a US-27 | ✅ Concluido | Workflow estricto Semáforo 15 días (Art. 54 LOPSRM), formato oficial de 3 hojas (`ESTIMACION.xls`) con PDF multipágina, RF-05, RF-10 y auditoría normativa integral. |
 
 ### 🛠️ Puesta en Marcha y Ejecución de Pruebas
 

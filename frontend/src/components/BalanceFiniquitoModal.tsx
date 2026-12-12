@@ -99,6 +99,11 @@ interface Props {
 const formatMoney = (n: number) =>
   new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(Number(n || 0));
 
+const getLocalTodayStr = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 export const BalanceFiniquitoModal: React.FC<Props> = ({
   isOpen,
   onClose,
@@ -109,8 +114,8 @@ export const BalanceFiniquitoModal: React.FC<Props> = ({
 }) => {
   const [balanceFinal, setBalanceFinal] = useState<BalanceFinalData | null>(null);
   const [finiquitos, setFiniquitos] = useState<FiniquitoItem[]>([]);
-  const [fechaFiniquito, setFechaFiniquito] = useState(new Date().toISOString().split('T')[0]);
-  const [fechaRecepcion, setFechaRecepcion] = useState(new Date().toISOString().split('T')[0]);
+  const [fechaFiniquito, setFechaFiniquito] = useState(getLocalTodayStr());
+  const [fechaRecepcion, setFechaRecepcion] = useState(getLocalTodayStr());
   const [deductivasPenalizaciones, setDeductivasPenalizaciones] = useState<number>(0);
   const [estatusViciosOcultos, setEstatusViciosOcultos] = useState('CONSTITUIDA_10_PORCIENTO');
   const [fianzaViciosNum, setFianzaViciosNum] = useState('');
@@ -148,6 +153,13 @@ export const BalanceFiniquitoModal: React.FC<Props> = ({
     e.preventDefault();
     if (!obra) return;
     setMsg(null);
+    if (fechaRecepcion && fechaFiniquito && fechaFiniquito < fechaRecepcion) {
+      setMsg({
+        type: 'error',
+        text: 'Inconsistencia en fechas (Art. 64 LOPSRM): La fecha de finiquito no puede ser anterior a la recepción física de los trabajos.',
+      });
+      return;
+    }
     const res = await fetch(`/api/v1/estimaciones/obra/${obra.id_obra}/finiquito/precalculo`, {
       method: 'POST',
       headers: {

@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { EstimacionesService } from './estimaciones.service.js';
+import { generarPdfEstimacion } from './utils/estimacion-pdf.util.js';
 import { Estimacion } from './entities/estimacion.entity.js';
 import { DetalleEstimacion } from './entities/detalle-estimacion.entity.js';
 import { FiniquitoObra } from './entities/finiquito-obra.entity.js';
@@ -375,5 +376,194 @@ describe('EstimacionesService - Retenciones, Dashboard Ejecutivo y Finiquito (HU
       obra: mockObra,
     });
     await expect(service.formalizarFiniquito(1)).rejects.toThrow(BadRequestException);
+  });
+
+  it('debe hacer cumplir la máquina de estados del Semáforo (AMARILLO -> NARANJA -> VERDE) y la inmutabilidad en VERDE', async () => {
+    const estAmarilla = {
+      ...mockEstimacion1,
+      id_estimacion: 50,
+      estatus_semaforo: 'AMARILLO',
+      observaciones_semaforo: null,
+    };
+    estimacionRepo.findOne.mockResolvedValue(estAmarilla);
+
+    // Residente no puede saltarse al Supervisor pasando AMARILLO -> VERDE
+    await expect(
+      service.actualizarSemaforo(50, { rol: { nombre_rol: RoleEnum.RESIDENTE } }, { estatus_semaforo: 'VERDE' }),
+    ).rejects.toThrow(BadRequestException);
+
+    // Supervisor da VoBo: AMARILLO -> NARANJA
+    const naranja = await service.actualizarSemaforo(
+      50,
+      { rol: { nombre_rol: RoleEnum.SUPERVISOR } },
+      { estatus_semaforo: 'NARANJA', observaciones_semaforo: 'Números generadores verificados' },
+    );
+    expect(naranja.estatus_semaforo).toBe('NARANJA');
+
+    // Residente autoriza: NARANJA -> VERDE
+    const verde = await service.actualizarSemaforo(
+      50,
+      { rol: { nombre_rol: RoleEnum.RESIDENTE } },
+      { estatus_semaforo: 'VERDE' },
+    );
+    expect(verde.estatus_semaforo).toBe('VERDE');
+
+    // En VERDE queda inmutable
+    await expect(
+      service.actualizarSemaforo(50, { rol: { nombre_rol: RoleEnum.RESIDENTE } }, { estatus_semaforo: 'ROJO' }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('debe rechazar periodos traslapados, saldo neto negativo por deducciones, fecha de finiquito inválida y estimaciones sin autorizar en finiquito', async () => {
+    // 1. Periodo traslapado con mockEstimacion1 (2026-10-01 al 2026-10-31)
+    await expect(
+      service.crearEstimacion(
+        { id_usuario: 4, rol: { nombre_rol: RoleEnum.SUPERINTENDENTE } },
+        {
+          id_obra: 1,
+          periodo_inicio: '2026-10-15',
+          periodo_fin: '2026-11-15',
+          detalles: [{ id_concepto: 10, cantidad_ejecutada: 5 }],
+        },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    // 2. Otras retenciones que vuelven negativo el neto a pagar
+    await expect(
+      service.crearEstimacion(
+        { id_usuario: 4, rol: { nombre_rol: RoleEnum.SUPERINTENDENTE } },
+        {
+          id_obra: 1,
+          periodo_inicio: '2026-11-01',
+          periodo_fin: '2026-11-15',
+          otras_retenciones: 99999999,
+          detalles: [{ id_concepto: 10, cantidad_ejecutada: 1 }],
+        },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    // 3. Fecha finiquito anterior a fecha recepción física
+    await expect(
+      service.generarPrecalculoFiniquito(
+        1,
+        { id_usuario: 3 },
+        {
+          fecha_recepcion_fisica: '2026-11-20',
+          fecha_finiquito: '2026-11-10',
+        },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    // 4. Formalizar finiquito existiendo estimaciones pendientes en NARANJA/AMARILLO
+    finiquitoRepo.findOne.mockResolvedValue({
+      id_finiquito: 1,
+      id_obra: 1,
+      estatus: 'PRECALCULO',
+      saldo_anticipo_por_amortizar: 0,
+      estatus_fianza_vicios_ocultos: 'VIGENTE',
+      obra: mockObra,
+    });
+    estimacionRepo.find.mockResolvedValue([{ ...mockEstimacion1, estatus_semaforo: 'NARANJA' }]);
+    await expect(service.formalizarFiniquito(1)).rejects.toThrow(BadRequestException);
+  });
+
+  it('debe paginar dinámicamente la Hoja Portada y Hoja Resumen en el PDF oficial de Estimación con >28 conceptos', () => {
+    const conceptosExtensos = Array.from({ length: 35 }, (_, i) => ({
+      consecutivo: i + 1,
+      especificacion_num: `CON-${String(i + 1).padStart(3, '0')}`,
+      concepto_obra: `Concepto de obra pública número ${i + 1} con descripción extensa`,
+      unidad: 'm2',
+      segun_proyecto: 100,
+      hasta_estimacion_anterior: 20,
+      de_esta_estimacion: 30,
+      total_estimado: 50,
+      por_ejecutar: 50,
+      precio_unitario: 1500,
+      importe: 45000,
+    }));
+
+    const pdfRes = generarPdfEstimacion({
+      dependencia: 'GOBIERNO DE LA CIUDAD DE MÉXICO - SOBSE',
+      subdireccion: 'SUBDIRECCIÓN DE OBRAS',
+      gerencia: 'GERENCIA DE SUPERVISIÓN',
+      fecha_emision: '2026-11-15',
+      descripcion_obra: 'Construcción de Edificio de Gobierno UPIICSA Hidalgo',
+      clave_obra: 'OBRA-IPN-2026-01',
+      lugar_obra: 'Ciudad de México',
+      contrato: {
+        numero_contrato: 'LPI-SRO-DCAGI-2026',
+        fecha_contrato: '2026-01-15',
+        numero_adendum: 'N/A',
+        fecha_adendum: 'N/A',
+        fianza_cumplimiento: 'FIA-CUMP-01',
+        fianza_anticipo: 'FIA-ANT-01',
+        periodo_autorizado: 'Del 2026-01-15 al 2026-12-31',
+      },
+      contratista: {
+        razon_social: 'GRUPO CONSTRUCTOR S.A. DE C.V.',
+        rfc: 'GCO990101ABC',
+        registro_iva: 'REG-IVA-01',
+        registro_cmic: 'CMIC-01',
+        registro_padron: 'PAD-01',
+      },
+      estimacion: {
+        id_estimacion: 2,
+        numero_estimacion: 2,
+        numero_texto: 'DOS',
+        periodo: 'Del 2026-11-01 al 2026-11-15',
+        estatus_semaforo: 'NARANJA',
+      },
+      importes_sin_iva: {
+        importe_contrato: 100000000,
+        estimado_acumulado_anterior: 4830000,
+        porcentaje_anterior: 4.83,
+        estimacion_actual: 990000,
+        porcentaje_actual: 0.99,
+        estimado_acumulado_actual: 5820000,
+        porcentaje_acumulado_actual: 5.82,
+        saldo_por_estimar: 94180000,
+        porcentaje_saldo: 94.18,
+      },
+      del_anticipo: {
+        porcentaje_anticipo_contrato: 10,
+        importe_anticipo: 10000000,
+        amortizado_acumulado_anterior: 483000,
+        porcentaje_amortizado_anterior: 4.83,
+        amortizacion_actual: 99000,
+        porcentaje_amortizacion_actual: 0.99,
+        amortizado_acumulado_actual: 582000,
+        porcentaje_amortizado_actual: 5.82,
+        saldo_por_amortizar: 9418000,
+        porcentaje_saldo_anticipo: 94.18,
+      },
+      neto_a_recibir: {
+        importe_estimacion: 990000,
+        amortizacion_anticipo: 99000,
+        subtotal: 891000,
+        iva: 142560,
+        retencion_5_al_millar: 4950,
+        retencion_atraso_programa: 0,
+        otras_retenciones: 0,
+        neto_a_recibir: 1028610,
+      },
+      partidas_portada: [
+        { codigo_partida: '01', nombre_partida: 'PRELIMINARES', conceptos: conceptosExtensos },
+      ],
+      resumen_partidas: [
+        { codigo_partida: '01', nombre_partida: 'PRELIMINARES', importe: 990000 },
+      ],
+      importe_bruto_letras: '(NOVECIENTOS NOVENTA MIL PESOS 00/100 M.N.)',
+      neto_recibir_letras: '(UN MILLÓN VEINTIOCHO MIL SEISCIENTOS DIEZ PESOS 00/100 M.N.)',
+      firmas: {
+        residente: 'Ing. Carlos Residente',
+        superintendente: 'Ing. Roberto Superintendente',
+        supervisor: 'Ing. Laura Supervisora',
+      },
+    });
+
+    const pdfStr = pdfRes.buffer.toString('latin1');
+    expect(pdfStr.startsWith('%PDF-1.4')).toBe(true);
+    expect(pdfStr.trimEnd().endsWith('%%EOF')).toBe(true);
+    expect(pdfStr).toContain('/Count 4'); // 1 Carátula + 2 Portada (22 conceptos) + 1 Resumen
   });
 });

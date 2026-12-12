@@ -18,6 +18,7 @@ import { ObrasService } from './obras.service.js';
 import { CreateObraDto } from './dto/create-obra.dto.js';
 import { AssignCuadrillaDto } from './dto/assign-cuadrilla.dto.js';
 import { UpdateObraStatusDto } from './dto/update-obra-status.dto.js';
+import { UpdateArranqueObraDto } from './dto/update-arranque-obra.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
@@ -116,5 +117,21 @@ export class ObrasController {
     @Body() dto: UpdateObraStatusDto,
   ) {
     return this.obrasService.updateStatus(id, dto);
+  }
+
+  @Patch(':id/arranque')
+  @Roles(RoleEnum.RESIDENTE, RoleEnum.ADMINISTRADOR)
+  @ApiOperation({
+    summary: 'Registrar configuración técnica de arranque de obra (RF-05 / US-06)',
+    description:
+      'Permite al Residente de Obra registrar por única vez los datos formales de contrato, contratista y fianzas; tras el registro pasa a consulta.',
+  })
+  @ApiResponse({ status: 200, description: 'Arranque técnico registrado' })
+  async registrarArranque(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: User,
+    @Body() dto: UpdateArranqueObraDto,
+  ) {
+    return this.obrasService.registrarArranqueTecnico(id, user, dto);
   }
 }

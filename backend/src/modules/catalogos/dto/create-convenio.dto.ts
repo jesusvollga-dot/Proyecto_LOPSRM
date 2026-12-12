@@ -5,6 +5,7 @@ import {
   IsNumber,
   IsInt,
   IsIn,
+  Max,
   Min,
   Matches,
 } from 'class-validator';
@@ -60,6 +61,9 @@ export class CreateConvenioDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(25, {
+    message: 'Conforme al Art. 59 de la LOPSRM, el porcentaje de variación de un convenio no puede exceder el 25%.',
+  })
   porcentaje_variacion?: number;
 
   @ApiPropertyOptional({

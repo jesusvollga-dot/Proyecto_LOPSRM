@@ -7,6 +7,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { ReportesService } from './reportes.service.js';
+import { generarPdfReporteDiario } from './utils/pdf-generator.util.js';
 import { ReporteDiario } from './entities/reporte-diario.entity.js';
 import { FotoReporte } from './entities/foto-reporte.entity.js';
 import { IncidenciaReporte } from './entities/incidencia-reporte.entity.js';
@@ -521,6 +522,121 @@ describe('ReportesService (Sprint 6: HU-034 a HU-040)', () => {
       await expect(reportesService.obtenerReportePorId(999)).rejects.toThrow(
         NotFoundException,
       );
+    });
+  });
+
+  describe('Validaciones Temporales, Avance 0-100% y Paginación PDF Multi-Página', () => {
+    it('debe rechazar fecha de reporte futura, anterior al inicio de obra, o avance > 100%', async () => {
+      obraRepository.findOne.mockResolvedValue({
+        ...mockObra,
+        estatus: 'EN_EJECUCION',
+        fecha_inicio_programada: '2026-10-01',
+      });
+      reporteRepository.findOne.mockResolvedValue(null);
+      const mockQb = {
+        where: vi.fn().mockReturnThis(),
+        andWhere: vi.fn().mockReturnThis(),
+        orderBy: vi.fn().mockReturnThis(),
+        getOne: vi.fn().mockResolvedValue(null),
+      };
+      reporteRepository.createQueryBuilder.mockReturnValue(mockQb);
+
+      // Fecha futura (año 2099)
+      await expect(
+        reportesService.crearReporte(mockUserSupervisor, {
+          id_obra: 1,
+          fecha_reporte: '2099-01-15',
+          clima: 'Soleado',
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      // Fecha anterior al inicio programado (2026-09-15 < 2026-10-01)
+      await expect(
+        reportesService.crearReporte(mockUserSupervisor, {
+          id_obra: 1,
+          fecha_reporte: '2026-09-15',
+          clima: 'Soleado',
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      // Avance físico > 100%
+      await expect(
+        reportesService.crearReporte(mockUserSupervisor, {
+          id_obra: 1,
+          fecha_reporte: '2026-11-10',
+          clima: 'Soleado',
+          avance_fisico_acumulado: 105,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('debe generar PDF multipágina con salto de página automático para firmas cuando el contenido excede Página 1', () => {
+      const pdfResult = generarPdfReporteDiario({
+        id_reporte: 99,
+        fecha_reporte: '2026-11-10',
+        clima: 'Soleado',
+        observaciones_clima: 'Jornada despejada con viento moderado durante toda la tarde.',
+        condiciones_seguridad: 'Cinturón perimetral, señalización preventiva y botiquín completos.',
+        checklist_seguridad: { senalizacion: true, extintores: true, botiquin: true },
+        equipo_proteccion_epp: true,
+        senalamiento_preventivo: true,
+        suministro_material: true,
+        estatus_personal: 'Completo',
+        avance_fisico_acumulado: 45.5,
+        resumen_cuadrilla: [
+          { categoria: 'Albañiles', cantidad: 12, descripcion: 'Frente Norte' },
+          { categoria: 'Fierreros', cantidad: 8, descripcion: 'Cimentación' },
+          { categoria: 'Ayudantes', cantidad: 16, descripcion: 'Acarreo' },
+          { categoria: 'Carpinteros', cantidad: 6, descripcion: 'Cimbra de losa' },
+          { categoria: 'Electricistas', cantidad: 4, descripcion: 'Canalización' },
+          { categoria: 'Operadores', cantidad: 4, descripcion: 'Maquinaria pesada' },
+          { categoria: 'Topógrafos', cantidad: 2, descripcion: 'Trazo' },
+          { categoria: 'Veladores', cantidad: 2, descripcion: 'Vigilancia' },
+        ],
+        maquinaria_sitio: [
+          { tipo: 'Retroexcavadora CAT 416', cantidad: 2, estatus: 'Operando' },
+          { tipo: 'Revolvedora 1 saco', cantidad: 3, estatus: 'Operando' },
+          { tipo: 'Camión volteo 14m3', cantidad: 2, estatus: 'Operando' },
+          { tipo: 'Compactador bailarín', cantidad: 2, estatus: 'Operando' },
+          { tipo: 'Vibrador de concreto', cantidad: 4, estatus: 'Operando' },
+          { tipo: 'Grúa torre', cantidad: 1, estatus: 'Operando' },
+          { tipo: 'Planta eléctrica', cantidad: 1, estatus: 'Standby' },
+          { tipo: 'Bomba de concreto', cantidad: 1, estatus: 'Operando' },
+        ],
+        actividades_realizadas: Array(24)
+          .fill('Ejecución continua de armados estructurales, cimbrado de losa y control de calidad de concreto f’c=250 kg/cm2.')
+          .join(' '),
+        incidencias: Array.from({ length: 12 }, (_, idx) => ({
+          tipo: 'Calidad',
+          descripcion: `Incidencia técnica #${idx + 1}: Seguimiento detallado en frente norte de obra conforme a bitácora.`,
+          acciones_a_seguir: 'Verificación topográfica y laboratorio de control de calidad.',
+          estatus: 'Abierto',
+        })),
+        fotos: Array.from({ length: 6 }, (_, idx) => ({
+          numero_foto: idx + 1,
+          url_archivo: `https://example.com/foto-${idx + 1}.jpg`,
+          descripcion_foto: `Evidencia reglamentaria frente ${idx + 1}`,
+        })),
+        obra: {
+          id_obra: 1,
+          clave_obra: 'OBRA-PDF-01',
+          nombre_obra: 'Hospital Regional de Especialidades CDMX',
+          numero_contrato: 'CONT-PDF-2026',
+          presupuesto_autorizado: 25000000,
+        },
+        supervisor: {
+          nombre_completo: 'Ing. Supervisor de Prueba',
+          correo_electronico: 'supervisor@lopsrm.gob.mx',
+        },
+      });
+
+      const pdfText = pdfResult.buffer.toString('latin1');
+      expect(pdfText.startsWith('%PDF-1.4')).toBe(true);
+      expect(pdfText.trimEnd().endsWith('%%EOF')).toBe(true);
+      expect(pdfText).toContain('/Count 2');
+      expect(pdfText).toContain('HOJA DE FIRMAS');
+      expect(pdfText).toContain('con fundamento en los Art');
+      expect(pdfText).toContain('Ing. Supervisor de Prueba');
     });
   });
 });

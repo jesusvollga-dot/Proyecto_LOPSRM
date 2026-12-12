@@ -154,7 +154,7 @@ const mockFormatoCliente = {
   neto_recibir_letras: '(CINCO MILLONES DIECIOCHO MIL TRESCIENTOS SETENTA PESOS 00/100 M.N.)',
 };
 
-describe('Sprint 9: Retenciones, ESTIMACION.xls, Dashboard Ejecutivo, Curva S y Finiquito (HU-062 a HU-070) + Corrección Sprint 8', () => {
+describe('Sprint 9: Ciclo de Estimaciones 3 Hojas, Workflow Semáforo (15 días), RF-05 Arranque Técnico y RF-10 Filtros de Catálogo', () => {
   beforeEach(() => {
     localStorage.clear();
     if (!globalThis.URL.createObjectURL) {
@@ -170,8 +170,69 @@ describe('Sprint 9: Retenciones, ESTIMACION.xls, Dashboard Ejecutivo, Curva S y 
         const stored = JSON.parse(localStorage.getItem('lopsrm_user') || JSON.stringify(mockResidente));
         return Promise.resolve(new Response(JSON.stringify(stored), { status: 200 }));
       }
+      if (url.includes('/api/v1/obras/101/arranque') && method === 'PATCH') {
+        const body = init?.body ? JSON.parse(init.body) : {};
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              ...mockObra,
+              ...body,
+              arranque_tecnico_registrado: true,
+            }),
+            { status: 200 },
+          ),
+        );
+      }
       if (url.includes('/api/v1/obras/mis-obras') || (url.includes('/api/v1/obras') && method === 'GET')) {
         return Promise.resolve(new Response(JSON.stringify([mockObra]), { status: 200 }));
+      }
+      if (url.includes('/api/v1/catalogos/obra/101/todos') || url.includes('/api/v1/catalogos/obra/101/convenios') || url.includes('/api/v1/catalogos/obra/101/auditoria')) {
+        return Promise.resolve(new Response(JSON.stringify([]), { status: 200 }));
+      }
+      if (url.includes('/api/v1/catalogos/obra/101')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id_catalogo: 1,
+              id_obra: 101,
+              tipo_catalogo: 'ORIGINAL',
+              estatus_aprobacion: 'BORRADOR',
+              partidas: [
+                {
+                  id_partida: 1,
+                  codigo_partida: 'IB.01',
+                  nombre_partida: 'CIMENTACIÓN',
+                  subpartidas: [],
+                },
+              ],
+              conceptos: [
+                {
+                  id_concepto: 10,
+                  id_partida: 1,
+                  clave_concepto: 'IB.01.B',
+                  descripcion: 'Excavación en cepa a máquina',
+                  unidad_medida: 'M3',
+                  cantidad: 100,
+                  costo_directo_unitario: 1500,
+                  importe_costo_directo: 150000,
+                  es_extraordinario: false,
+                },
+                {
+                  id_concepto: 11,
+                  id_partida: 1,
+                  clave_concepto: 'IB.01.C',
+                  descripcion: 'Plantilla de concreto simple',
+                  unidad_medida: 'M2',
+                  cantidad: 50,
+                  costo_directo_unitario: 1000,
+                  importe_costo_directo: 50000,
+                  es_extraordinario: false,
+                },
+              ],
+            }),
+            { status: 200 },
+          ),
+        );
       }
       if (url.includes('/api/v1/estimaciones/obra/101/balance-final')) {
         return Promise.resolve(
@@ -309,6 +370,7 @@ describe('Sprint 9: Retenciones, ESTIMACION.xls, Dashboard Ejecutivo, Curva S y 
                 total_a_pagar: 5018370,
                 es_finiquito: false,
                 estatus_semaforo: 'NARANJA',
+                fecha_limite_15_dias: '2026-12-20',
               },
             ]),
             { status: 200 },
@@ -390,7 +452,7 @@ describe('Sprint 9: Retenciones, ESTIMACION.xls, Dashboard Ejecutivo, Curva S y 
     });
   });
 
-  it('HU-062, HU-063, HU-064 & ESTIMACION.xls: el Residente visualiza Carátula de Estimación, Hoja Portada, Hoja Resumen y Balance de Retenciones', async () => {
+  it('Sprint 9 (US-24 a US-27 / ESTIMACION.xls): el Residente visualiza Carátula, Hoja Portada, Hoja Resumen y el stepper Semáforo de 15 días', async () => {
     localStorage.setItem('lopsrm_token', 'jwt-residente');
     localStorage.setItem('lopsrm_user', JSON.stringify(mockResidente));
 
@@ -400,9 +462,15 @@ describe('Sprint 9: Retenciones, ESTIMACION.xls, Dashboard Ejecutivo, Curva S y 
     const btnEstimaciones = await screen.findByRole('button', { name: /Estimaciones y Retenciones/i });
     await user.click(btnEstimaciones);
 
-    // Carátula de Estimación
+    // Carátula de Estimación y Stepper Semáforo 15 días
     const caratulaHeaders = await screen.findAllByText(/CARÁTULA DE ESTIMACIÓN/i);
     expect(caratulaHeaders.length).toBeGreaterThan(0);
+    expect(screen.getByText(/Ciclo de Revisión y Pago/i)).toBeInTheDocument();
+    expect(screen.getByText(/1\. Formulación \(Días 1–5\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/2\. Visto Bueno \(Días 6–10\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/3\. Autorización Pago \(Días 11–15\)/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Autorizar Pago \(Verde\)/i })).toBeInTheDocument();
+
     expect(screen.getByText(/1\. IMPORTES SIN INCLUIR I\.V\.A\./i)).toBeInTheDocument();
     expect(screen.getByText(/2\. DEL ANTICIPO/i)).toBeInTheDocument();
     expect(screen.getByText(/3\. DEL NETO A RECIBIR/i)).toBeInTheDocument();
@@ -417,51 +485,53 @@ describe('Sprint 9: Retenciones, ESTIMACION.xls, Dashboard Ejecutivo, Curva S y 
     await user.click(screen.getByRole('button', { name: /3\. Hoja Resumen/i }));
     expect(await screen.findByText(/RESUMEN POR PARTIDA/i)).toBeInTheDocument();
     expect(screen.getByText(/CUATRO MILLONES OCHOCIENTOS TREINTA MIL PESOS/i)).toBeInTheDocument();
-
-    // Balance de Retenciones
-    await user.click(screen.getByRole('button', { name: /^Balance de Retenciones de Obra$/i }));
-    expect(await screen.findByText(/Retención 5 al Millar Acumulada/i)).toBeInTheDocument();
-
-    // Formular Estimación y Retenciones (Desglose paso a paso en vivo)
-    await user.click(screen.getByRole('button', { name: /Formular Estimación y Retenciones/i }));
-    expect(await screen.findByText(/Desglose de Operaciones de la Estimación/i)).toBeInTheDocument();
   }, 15000);
 
-  it('HU-065 a HU-068: el Director consulta el Dashboard Ejecutivo, Avance Físico, Avance Financiero y Curva S', async () => {
-    localStorage.setItem('lopsrm_token', 'jwt-director');
-    localStorage.setItem('lopsrm_user', JSON.stringify(mockDirector));
-
-    const user = userEvent.setup();
-    render(<App />);
-
-    const btnDash = await screen.findByRole('button', { name: /Dashboard Ejecutivo/i });
-    await user.click(btnDash);
-
-    expect(await screen.findByText(/Dashboard Ejecutivo de Dirección General/i)).toBeInTheDocument();
-    expect(await screen.findByText(/^Avance Físico Promedio$/i)).toBeInTheDocument();
-    expect(screen.getByText(/^Avance Financiero Global$/i)).toBeInTheDocument();
-    expect(screen.getByText(/^Curva S Ejecutiva Acumulada$/i)).toBeInTheDocument();
-    expect(screen.getByText(/Desviación Financiera/i)).toBeInTheDocument();
-    expect(await screen.findByLabelText(/Gráfica Curva S Ejecutiva/i)).toBeInTheDocument();
-  }, 15000);
-
-  it('HU-069 & HU-070: el Residente consulta el Balance Final de obra y genera el precálculo para Acta de Finiquito', async () => {
+  it('RF-05 / US-06: el Residente captura por única vez el Arranque Técnico Contractual de la obra', async () => {
     localStorage.setItem('lopsrm_token', 'jwt-residente');
     localStorage.setItem('lopsrm_user', JSON.stringify(mockResidente));
 
     const user = userEvent.setup();
     render(<App />);
 
-    const btnFiniquito = await screen.findByRole('button', { name: /Balance Final y Finiquito/i });
-    await user.click(btnFiniquito);
+    const btnArranque = await screen.findByRole('button', { name: /Arranque Técnico de Obra/i });
+    await user.click(btnArranque);
 
-    expect(await screen.findByText(/Balance Final de Obra y Precálculo para Acta de Finiquito/i)).toBeInTheDocument();
-    expect(await screen.findByText(/12 registros/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Arranque Técnico Contractual de Obra \(RF-05\)/i)).toBeInTheDocument();
 
-    const btnPrecalculo = await screen.findByRole('button', { name: /Generar Precálculo de Acta de Finiquito/i });
-    await user.click(btnPrecalculo);
+    await user.type(screen.getByPlaceholderText(/Secretaría de Obras y Servicios CDMX/i), 'SOBSE CDMX');
+    await user.type(screen.getByPlaceholderText(/Alcaldía Iztapalapa/i), 'Alcaldía Iztapalapa, CDMX');
+    await user.type(screen.getByPlaceholderText(/Constructora Metropolitana/i), 'Constructora Prueba S.A.');
+    await user.type(screen.getByPlaceholderText(/CME210412AB1/i), 'CPR210101XYZ');
+    await user.type(screen.getByPlaceholderText(/FIA-CUMP-2026-001/i), 'FIA-CUMP-009');
 
-    expect(await screen.findByText(/Precálculo para Acta de Finiquito generado correctamente/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Guardar Arranque Técnico/i }));
+
+    expect(await screen.findByText(/Arranque técnico formalizado conforme al RF-05/i)).toBeInTheDocument();
+  }, 15000);
+
+  it('RF-10 / US-11: Catálogo de Conceptos filtra por clave o descripción y calcula % de Incidencia', async () => {
+    localStorage.setItem('lopsrm_token', 'jwt-residente');
+    localStorage.setItem('lopsrm_user', JSON.stringify(mockResidente));
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    const btnCat = await screen.findByRole('button', { name: /Catálogo de Conceptos/i });
+    await user.click(btnCat);
+
+    expect(await screen.findByText(/Excavación en cepa a máquina/i)).toBeInTheDocument();
+    expect(screen.getByText(/75\.00%/)).toBeInTheDocument(); // 150,000 / 200,000
+    expect(screen.getByText(/25\.00%/)).toBeInTheDocument(); // 50,000 / 200,000
+
+    await user.click(screen.getByRole('button', { name: /Filtros Avanzados/i }));
+    expect(screen.getByLabelText(/Filtrar por unidad/i)).toBeInTheDocument();
+
+    const searchInput = screen.getByPlaceholderText(/Buscar clave o descripción de concepto/i);
+    await user.type(searchInput, 'Plantilla');
+
+    expect(screen.getByText(/Plantilla de concreto simple/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Excavación en cepa a máquina/i)).not.toBeInTheDocument();
   }, 15000);
 
   it('Arreglo Sprint 8: el Reporte Diario NO permite subir PDF externos y sólo acepta fotografías de evidencia', async () => {

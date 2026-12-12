@@ -74,10 +74,17 @@ export class EstimacionesService {
     let amortizacionActual = 0;
     if (importeAnticipo > 0 && saldoPorAmortizarAnterior > 0) {
       if (params.esFiniquito) {
-        amortizacionActual = saldoPorAmortizarAnterior;
+        amortizacionActual = Math.min(
+          saldoPorAmortizarAnterior,
+          Math.max(0, round2(params.importeEstimacionBruto)),
+        );
       } else {
         const proporcional = round2(params.importeEstimacionBruto * (porcentajeAnticipo / 100));
-        amortizacionActual = Math.min(proporcional, saldoPorAmortizarAnterior);
+        amortizacionActual = Math.min(
+          proporcional,
+          saldoPorAmortizarAnterior,
+          Math.max(0, round2(params.importeEstimacionBruto)),
+        );
       }
     }
 
@@ -164,10 +171,15 @@ export class EstimacionesService {
 
     const subtotal = Math.max(0, round2(dto.importe_bruto - amortizacion.amortizacion_actual));
     const iva = round2(subtotal * 0.16);
-    const netoARecibir = Math.max(
-      0,
-      round2(subtotal + iva - cincoAlMillar.retencion_5_al_millar - retencionAtraso - otrasRet),
+    const netoCalculado = round2(
+      subtotal + iva - cincoAlMillar.retencion_5_al_millar - retencionAtraso - otrasRet,
     );
+    if (netoCalculado < 0) {
+      throw new BadRequestException(
+        'Inconsistencia financiera: Las retenciones y deductivas exceden el importe neto disponible de la estimación.',
+      );
+    }
+    const netoARecibir = netoCalculado;
 
     const estimadoAcumuladoActual = round2(estimadoAnterior + dto.importe_bruto);
     const saldoPorEstimar = round2(montoTotalContrato - estimadoAcumuladoActual);
@@ -226,6 +238,21 @@ export class EstimacionesService {
         'La obra se encuentra SUSPENDIDA; debe reanudarse antes de formular nuevas estimaciones.',
       );
     }
+    if (obra.fecha_inicio_programada && dto.periodo_inicio < obra.fecha_inicio_programada) {
+      throw new BadRequestException(
+        `Inconsistencia en fechas: El periodo de la estimación (${dto.periodo_inicio}) no puede ser anterior al inicio programado de la obra (${obra.fecha_inicio_programada}).`,
+      );
+    }
+    if (dto.fecha_corte && dto.fecha_corte < dto.periodo_inicio) {
+      throw new BadRequestException(
+        `Inconsistencia en fechas: La fecha de corte (${dto.fecha_corte}) no puede ser anterior al inicio del periodo (${dto.periodo_inicio}).`,
+      );
+    }
+    if (dto.fecha_adendum && obra.fecha_contrato && dto.fecha_adendum < obra.fecha_contrato) {
+      throw new BadRequestException(
+        `Inconsistencia en fechas: La fecha del adéndum (${dto.fecha_adendum}) no puede ser anterior al contrato (${obra.fecha_contrato}).`,
+      );
+    }
 
     const rol = usuario.rol?.nombre_rol || usuario.rol;
     if (rol !== RoleEnum.ADMINISTRADOR) {
@@ -271,6 +298,14 @@ export class EstimacionesService {
       order: { numero_estimacion: 'ASC' },
     });
     const prevValidas = prevEstimaciones.filter((e) => e.estatus_semaforo !== 'ROJO');
+    const traslape = prevValidas.find(
+      (e) => dto.periodo_inicio <= e.periodo_fin && dto.periodo_fin >= e.periodo_inicio,
+    );
+    if (traslape) {
+      throw new BadRequestException(
+        `Inconsistencia en periodos: El periodo (${dto.periodo_inicio} a ${dto.periodo_fin}) se traslapa con la Estimación #${traslape.numero_estimacion} (${traslape.periodo_inicio} a ${traslape.periodo_fin}).`,
+      );
+    }
     const acumuladoPorRaiz = new Map<number, number>();
     for (const est of prevValidas) {
       for (const det of est.detalles || []) {
@@ -336,10 +371,15 @@ export class EstimacionesService {
 
     const subtotal = Math.max(0, round2(importeBruto - amortCalc.amortizacion_actual));
     const iva = round2(subtotal * 0.16);
-    const totalAPagar = Math.max(
-      0,
-      round2(subtotal + iva - cincoMillarCalc.retencion_5_al_millar - retAtraso - otrasRet),
+    const totalCalculado = round2(
+      subtotal + iva - cincoMillarCalc.retencion_5_al_millar - retAtraso - otrasRet,
     );
+    if (totalCalculado < 0) {
+      throw new BadRequestException(
+        'Inconsistencia financiera: La suma de retenciones por atraso y otras deductivas supera el importe neto disponible de la estimación.',
+      );
+    }
+    const totalAPagar = totalCalculado;
 
     const maxNum = prevEstimaciones.reduce((m, e) => Math.max(m, e.numero_estimacion), 0);
     const fechaEnvio = new Date();
@@ -511,36 +551,106 @@ export class EstimacionesService {
     dto: UpdateSemaforoEstimacionDto,
   ): Promise<Estimacion> {
     const est = await this.obtenerEstimacionPorId(idEstimacion);
-    const rol = usuario.rol?.nombre_rol || usuario.rol;
+    const rol = usuario.rol?.nombre_rol || usuario.rol || usuario.role;
+    const actual = est.estatus_semaforo;
+    const nuevo = dto.estatus_semaforo;
 
-    if (dto.estatus_semaforo === 'NARANJA' && rol !== RoleEnum.SUPERVISOR && rol !== RoleEnum.ADMINISTRADOR) {
-      throw new ForbiddenException('Solo el Supervisor o Administrador puede otorgar el visto bueno técnico (Naranja).');
-    }
-    if (dto.estatus_semaforo === 'VERDE' && rol !== RoleEnum.RESIDENTE && rol !== RoleEnum.ADMINISTRADOR) {
-      throw new ForbiddenException('Solo el Residente de Obra o Administrador puede autorizar el pago definitivo (Verde).');
-    }
-    if (dto.estatus_semaforo === 'ROJO' && !dto.motivo_rechazo?.trim()) {
-      throw new BadRequestException('Debe especificar el motivo de rechazo al marcar la estimación en Rojo.');
+    if (nuevo === 'NARANJA') {
+      if (rol !== RoleEnum.SUPERVISOR && rol !== RoleEnum.ADMINISTRADOR) {
+        throw new ForbiddenException(
+          'Solo el Supervisor o Administrador puede otorgar el visto bueno técnico (Naranja).',
+        );
+      }
+      if (actual === 'VERDE') {
+        throw new BadRequestException(
+          'La estimación ya cuenta con autorización definitiva de pago (VERDE) y no puede modificarse.',
+        );
+      }
+      if (actual === nuevo) {
+        throw new BadRequestException(`La estimación ya se encuentra en estatus ${actual}.`);
+      }
+      if (actual !== 'AMARILLO') {
+        throw new BadRequestException(
+          `Transición inválida: Solo una estimación en AMARILLO puede pasar a revisión técnica NARANJA (estado actual: ${actual}).`,
+        );
+      }
+    } else if (nuevo === 'VERDE') {
+      if (rol !== RoleEnum.RESIDENTE && rol !== RoleEnum.ADMINISTRADOR) {
+        throw new ForbiddenException(
+          'Solo el Residente de Obra o Administrador puede autorizar el pago definitivo (Verde).',
+        );
+      }
+      if (actual === 'VERDE') {
+        throw new BadRequestException(
+          'La estimación ya cuenta con autorización definitiva de pago (VERDE) y no puede modificarse.',
+        );
+      }
+      if (actual !== 'NARANJA') {
+        throw new BadRequestException(
+          'Conforme al flujo de revisión de 15 días (Art. 54 LOPSRM), la estimación debe contar primero con el Visto Bueno Técnico del Supervisor (NARANJA) antes de su autorización definitiva (VERDE).',
+        );
+      }
+    } else if (nuevo === 'ROJO') {
+      if (
+        rol !== RoleEnum.SUPERVISOR &&
+        rol !== RoleEnum.RESIDENTE &&
+        rol !== RoleEnum.ADMINISTRADOR
+      ) {
+        throw new ForbiddenException('No tiene permisos para rechazar esta estimación.');
+      }
+      if (actual === 'VERDE') {
+        throw new BadRequestException(
+          'La estimación ya cuenta con autorización definitiva de pago (VERDE) y no puede modificarse.',
+        );
+      }
+      if (actual === nuevo) {
+        throw new BadRequestException(`La estimación ya se encuentra en estatus ${actual}.`);
+      }
+      if (!dto.motivo_rechazo?.trim()) {
+        throw new BadRequestException('Debe especificar el motivo de rechazo al marcar la estimación en Rojo.');
+      }
+    } else if (nuevo === 'AMARILLO') {
+      if (rol !== RoleEnum.SUPERINTENDENTE && rol !== RoleEnum.ADMINISTRADOR) {
+        throw new ForbiddenException(
+          'Solo el Superintendente o Administrador puede reenviar a revisión una estimación corregida.',
+        );
+      }
+      if (actual === 'VERDE') {
+        throw new BadRequestException(
+          'La estimación ya cuenta con autorización definitiva de pago (VERDE) y no puede modificarse.',
+        );
+      }
+      if (actual === nuevo) {
+        throw new BadRequestException(`La estimación ya se encuentra en estatus ${actual}.`);
+      }
+      if (actual !== 'ROJO') {
+        throw new BadRequestException('Solo una estimación rechazada (ROJO) puede reenviarse a AMARILLO.');
+      }
+      const fechaEnvio = new Date();
+      est.fecha_limite_15_dias = new Date(fechaEnvio.getTime() + 15 * 24 * 60 * 60 * 1000);
     }
 
     if (dto.retencion_atraso_programa !== undefined) {
       const retAtraso = round2(dto.retencion_atraso_programa);
-      est.retencion_atraso_programa = retAtraso;
-      est.total_a_pagar = Math.max(
-        0,
-        round2(
-          Number(est.subtotal) +
-            Number(est.iva) -
-            Number(est.retencion_5_al_millar) -
-            retAtraso -
-            Number(est.otras_retenciones),
-        ),
+      const nuevoTotal = round2(
+        Number(est.subtotal) +
+          Number(est.iva) -
+          Number(est.retencion_5_al_millar) -
+          retAtraso -
+          Number(est.otras_retenciones),
       );
+      if (nuevoTotal < 0) {
+        throw new BadRequestException(
+          'La retención por atraso de programa no puede superar el saldo neto disponible de la estimación.',
+        );
+      }
+      est.retencion_atraso_programa = retAtraso;
+      est.total_a_pagar = nuevoTotal;
     }
 
-    est.estatus_semaforo = dto.estatus_semaforo;
-    est.motivo_rechazo = dto.estatus_semaforo === 'ROJO' ? dto.motivo_rechazo?.trim() || null : null;
-    if (dto.estatus_semaforo === 'VERDE') {
+    est.estatus_semaforo = nuevo;
+    est.motivo_rechazo = nuevo === 'ROJO' ? dto.motivo_rechazo?.trim() || null : null;
+    if (nuevo === 'VERDE') {
       est.fecha_autorizacion_final = new Date();
     }
 
@@ -1084,6 +1194,9 @@ export class EstimacionesService {
     const estimaciones = await this.listarPorObra(idObra);
     const estValidas = estimaciones.filter((e) => e.estatus_semaforo !== 'ROJO');
     const estimacionFinal = estValidas.length > 0 ? estValidas[estValidas.length - 1] : null;
+    const estimacionesPendientesAutorizar = estValidas.filter(
+      (e) => e.estatus_semaforo !== 'VERDE',
+    ).length;
 
     const reportes = await this.reporteRepository.find({
       where: { id_obra: idObra, activo: true },
@@ -1124,8 +1237,11 @@ export class EstimacionesService {
         incidencias_pendientes: incidenciasPendientes,
         incidencias_solucionadas: incidenciasResueltas,
       },
+      estimaciones_pendientes_autorizar: estimacionesPendientesAutorizar,
       listo_para_finiquito:
-        incidenciasPendientes === 0 && balance.saldo_anticipo_por_amortizar === 0,
+        incidenciasPendientes === 0 &&
+        balance.saldo_anticipo_por_amortizar === 0 &&
+        estimacionesPendientesAutorizar === 0,
     };
   }
 
@@ -1153,6 +1269,22 @@ export class EstimacionesService {
     });
     if (!obra) {
       throw new NotFoundException(`La obra con ID ${idObra} no existe.`);
+    }
+
+    const fechaFiniquitoFinal = dto.fecha_finiquito || new Date().toISOString().split('T')[0];
+    if (
+      dto.fecha_recepcion_fisica &&
+      obra.fecha_inicio_programada &&
+      dto.fecha_recepcion_fisica < obra.fecha_inicio_programada
+    ) {
+      throw new BadRequestException(
+        `Inconsistencia en fechas: La fecha de recepción física (${dto.fecha_recepcion_fisica}) no puede ser anterior al inicio programado de la obra (${obra.fecha_inicio_programada}).`,
+      );
+    }
+    if (dto.fecha_recepcion_fisica && fechaFiniquitoFinal < dto.fecha_recepcion_fisica) {
+      throw new BadRequestException(
+        `Inconsistencia en fechas (Art. 64 LOPSRM): La fecha de finiquito (${fechaFiniquitoFinal}) no puede ser anterior a la fecha de recepción física de los trabajos (${dto.fecha_recepcion_fisica}).`,
+      );
     }
 
     const deductivasAdicionales = round2(dto.deductivas_penalizaciones || 0);
@@ -1247,6 +1379,19 @@ export class EstimacionesService {
     if (fin.estatus_fianza_vicios_ocultos !== 'CONSTITUIDA_10_PORCIENTO') {
       throw new BadRequestException(
         'Para formalizar el Acta de Finiquito debe acreditarse la constitución de la Fianza de Vicios Ocultos por el 10% del monto ejercido (Art. 66 LOPSRM).',
+      );
+    }
+
+    const estimacionesObra =
+      typeof this.estimacionRepository.find === 'function'
+        ? (await this.estimacionRepository.find({ where: { id_obra: fin.id_obra, activo: true } })) || []
+        : [];
+    const estPendientes = estimacionesObra.filter(
+      (e) => e.estatus_semaforo === 'AMARILLO' || e.estatus_semaforo === 'NARANJA',
+    );
+    if (estPendientes.length > 0) {
+      throw new BadRequestException(
+        `No es posible formalizar el Acta de Finiquito mientras existan ${estPendientes.length} estimación(es) pendientes de autorización definitiva (VERDE).`,
       );
     }
 

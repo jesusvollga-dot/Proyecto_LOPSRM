@@ -3,6 +3,7 @@ import {
   ConflictException,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -13,6 +14,8 @@ import { User } from '../users/entities/user.entity.js';
 import { CreateObraDto } from './dto/create-obra.dto.js';
 import { AssignCuadrillaDto } from './dto/assign-cuadrilla.dto.js';
 import { UpdateObraStatusDto } from './dto/update-obra-status.dto.js';
+import { UpdateArranqueObraDto } from './dto/update-arranque-obra.dto.js';
+import { RoleEnum } from '../../common/enums/role.enum.js';
 
 @Injectable()
 export class ObrasService {
@@ -51,6 +54,24 @@ export class ObrasService {
     if (dto.fecha_termino_programada < dto.fecha_inicio_programada) {
       throw new BadRequestException(
         'Inconsistencia en fechas: La fecha de término programada no puede ser anterior a la fecha de inicio programada.',
+      );
+    }
+
+    if (dto.fecha_contrato && dto.fecha_contrato > dto.fecha_termino_programada) {
+      throw new BadRequestException(
+        'Inconsistencia en fechas: La fecha de firma del contrato no puede ser posterior a la fecha de término programada.',
+      );
+    }
+
+    if (dto.fianza_cumplimiento_fecha && dto.fianza_cumplimiento_fecha > dto.fecha_termino_programada) {
+      throw new BadRequestException(
+        'Inconsistencia en fechas: La fecha de la fianza de cumplimiento no puede ser posterior al término programado.',
+      );
+    }
+
+    if (dto.fianza_anticipo_fecha && dto.fianza_anticipo_fecha > dto.fecha_termino_programada) {
+      throw new BadRequestException(
+        'Inconsistencia en fechas: La fecha de la fianza de anticipo no puede ser posterior al término programado.',
       );
     }
 
@@ -235,6 +256,83 @@ export class ObrasService {
   async updateStatus(id_obra: number, dto: UpdateObraStatusDto): Promise<Obra> {
     const obra = await this.findById(id_obra);
     obra.estatus = dto.estatus;
+    await this.obraRepository.save(obra);
+    return this.findById(id_obra);
+  }
+
+  /**
+   * RF-05 / US-06: Formulario inicial de arranque técnico de la obra por el Residente
+   * Permite capturar por única vez los datos formales de contrato, contratista y fianzas.
+   */
+  async registrarArranqueTecnico(
+    id_obra: number,
+    usuario: any,
+    dto: UpdateArranqueObraDto,
+  ): Promise<Obra> {
+    const obra = await this.findById(id_obra);
+    const rol = usuario.rol?.nombre_rol || usuario.rol || usuario.role;
+    const userId = usuario.id_usuario || usuario.sub;
+
+    if (rol !== RoleEnum.ADMINISTRADOR) {
+      const asignado = obra.asignaciones?.some(
+        (a) => a.id_usuario === userId && a.rol_en_obra === 'RESIDENTE' && a.activo,
+      );
+      if (!asignado) {
+        throw new ForbiddenException(
+          'Solo el Residente de Obra asignado o el Administrador puede registrar la configuración técnica de arranque.',
+        );
+      }
+      const yaCapturado = Boolean(
+        obra.razon_social_contratista &&
+          obra.rfc_contratista &&
+          obra.fianza_cumplimiento_num,
+      );
+      if (yaCapturado) {
+        throw new BadRequestException(
+          'La configuración técnica de arranque de esta obra ya fue registrada por única vez y se encuentra en modo consulta (RF-05).',
+        );
+      }
+    }
+
+    if (dto.fecha_contrato && dto.fecha_contrato > obra.fecha_termino_programada) {
+      throw new BadRequestException(
+        'Inconsistencia en fechas: La fecha de firma del contrato no puede ser posterior a la fecha de término programada.',
+      );
+    }
+    if (dto.fianza_cumplimiento_fecha && dto.fianza_cumplimiento_fecha > obra.fecha_termino_programada) {
+      throw new BadRequestException(
+        'Inconsistencia en fechas: La fecha de fianza de cumplimiento no puede ser posterior al término programado.',
+      );
+    }
+    if (dto.fianza_anticipo_fecha && dto.fianza_anticipo_fecha > obra.fecha_termino_programada) {
+      throw new BadRequestException(
+        'Inconsistencia en fechas: La fecha de fianza de anticipo no puede ser posterior al término programado.',
+      );
+    }
+
+    if (dto.fecha_contrato !== undefined) obra.fecha_contrato = dto.fecha_contrato || null;
+    if (dto.dependencia_convocante !== undefined)
+      obra.dependencia_convocante = dto.dependencia_convocante || obra.dependencia_convocante;
+    if (dto.lugar_obra !== undefined) obra.lugar_obra = dto.lugar_obra || null;
+    if (dto.razon_social_contratista !== undefined)
+      obra.razon_social_contratista = dto.razon_social_contratista || null;
+    if (dto.rfc_contratista !== undefined)
+      obra.rfc_contratista = dto.rfc_contratista ? dto.rfc_contratista.toUpperCase() : null;
+    if (dto.registro_iva_contratista !== undefined)
+      obra.registro_iva_contratista = dto.registro_iva_contratista || null;
+    if (dto.registro_cmic_contratista !== undefined)
+      obra.registro_cmic_contratista = dto.registro_cmic_contratista || null;
+    if (dto.registro_padron_contratista !== undefined)
+      obra.registro_padron_contratista = dto.registro_padron_contratista || null;
+    if (dto.fianza_cumplimiento_num !== undefined)
+      obra.fianza_cumplimiento_num = dto.fianza_cumplimiento_num || null;
+    if (dto.fianza_cumplimiento_fecha !== undefined)
+      obra.fianza_cumplimiento_fecha = dto.fianza_cumplimiento_fecha || null;
+    if (dto.fianza_anticipo_num !== undefined)
+      obra.fianza_anticipo_num = dto.fianza_anticipo_num || null;
+    if (dto.fianza_anticipo_fecha !== undefined)
+      obra.fianza_anticipo_fecha = dto.fianza_anticipo_fecha || null;
+
     await this.obraRepository.save(obra);
     return this.findById(id_obra);
   }

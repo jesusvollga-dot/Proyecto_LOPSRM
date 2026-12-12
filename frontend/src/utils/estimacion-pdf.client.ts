@@ -308,37 +308,69 @@ export function generarPdfEstimacionBlob(data: EstimacionFormatoClient): { blob:
     y3 -= f3.length > 7 ? 23 : 26;
   }
 
-  // Página 2: Hoja Portada
-  const p2: string[] = [];
-  drawHeader(p2, data, 'HOJA PORTADA — ESTIMACIÓN DE SERVICIOS EJECUTADOS', 2, 3);
-  p2.push('0.10 0.22 0.42 rg', '28 490 736 16 re f', 'BT', '/F2 6.8 Tf', '1 1 1 rg', '36 495 Td', `(${escapePdfText('NÚM. | ESPECIFICACIÓN | CONCEPTO DE OBRA | UND | PROYECTO | EST. ANT. | ESTA EST. | TOTAL EST. | POR EJEC. | P.U. | IMPORTE')}) Tj`, 'ET');
+  // Páginas 2..N: Hoja Portada paginada
+  const portadaPages: Array<{ title: string; lines: string[] }> = [];
+  let curP2: string[] = [
+    '0.10 0.22 0.42 rg', '28 490 736 16 re f', 'BT', '/F2 6.8 Tf', '1 1 1 rg', '36 495 Td',
+    `(${escapePdfText('NÚM. | ESPECIFICACIÓN | CONCEPTO DE OBRA | UND | PROYECTO | EST. ANT. | ESTA EST. | TOTAL EST. | POR EJEC. | P.U. | IMPORTE')}) Tj`, 'ET',
+  ];
   let ry = 472;
+  let portadaIdx = 1;
+  const pushPortadaPage = () => {
+    portadaPages.push({
+      title: portadaIdx === 1 ? 'HOJA PORTADA — ESTIMACIÓN DE SERVICIOS EJECUTADOS' : `HOJA PORTADA — CONTINUACIÓN (${portadaIdx})`,
+      lines: curP2,
+    });
+    portadaIdx += 1;
+    curP2 = [
+      '0.10 0.22 0.42 rg', '28 508 736 16 re f', 'BT', '/F2 6.8 Tf', '1 1 1 rg', '36 513 Td',
+      `(${escapePdfText('NÚM. | ESPECIFICACIÓN | CONCEPTO DE OBRA | UND | PROYECTO | EST. ANT. | ESTA EST. | TOTAL EST. | POR EJEC. | P.U. | IMPORTE')}) Tj`, 'ET',
+    ];
+    ry = 490;
+  };
   for (const part of data.partidas_portada) {
-    p2.push('BT', '/F2 7 Tf', '0.1 0.22 0.42 rg', `36 ${ry} Td`, `(${escapePdfText(`${part.codigo_partida} ${part.nombre_partida}`)}) Tj`, 'ET');
+    if (ry < 75) pushPortadaPage();
+    curP2.push('BT', '/F2 7 Tf', '0.1 0.22 0.42 rg', `36 ${ry} Td`, `(${escapePdfText(`${part.codigo_partida} ${part.nombre_partida}`)}) Tj`, 'ET');
     ry -= 14;
     for (const c of part.conceptos) {
-      if (ry < 55) break;
-      p2.push('BT', '/F1 6.5 Tf', '0.15 0.15 0.15 rg', `36 ${ry} Td`, `(${escapePdfText(`${c.consecutivo} | ${c.especificacion_num} | ${c.concepto_obra.substring(0, 32)} | ${c.unidad} | ${c.segun_proyecto} | ${c.hasta_estimacion_anterior} | ${c.de_esta_estimacion} | ${c.total_estimado} | ${c.por_ejecutar} | ${fmtMoney(c.precio_unitario)} | ${fmtMoney(c.importe)}`)}) Tj`, 'ET');
+      if (ry < 55) pushPortadaPage();
+      curP2.push('BT', '/F1 6.5 Tf', '0.15 0.15 0.15 rg', `36 ${ry} Td`, `(${escapePdfText(`${c.consecutivo} | ${c.especificacion_num} | ${c.concepto_obra.substring(0, 32)} | ${c.unidad} | ${c.segun_proyecto} | ${c.hasta_estimacion_anterior} | ${c.de_esta_estimacion} | ${c.total_estimado} | ${c.por_ejecutar} | ${fmtMoney(c.precio_unitario)} | ${fmtMoney(c.importe)}`)}) Tj`, 'ET');
       ry -= 12;
     }
   }
-  p2.push('BT', '/F2 8 Tf', '0.05 0.35 0.20 rg', `36 ${Math.max(36, ry - 8)} Td`, `(${escapePdfText(`TOTAL ESTIMACIÓN: ${fmtMoney(data.importes_sin_iva.estimacion_actual)}`)}) Tj`, 'ET');
+  curP2.push('BT', '/F2 8 Tf', '0.05 0.35 0.20 rg', `36 ${Math.max(36, ry - 8)} Td`, `(${escapePdfText(`TOTAL ESTIMACIÓN: ${fmtMoney(data.importes_sin_iva.estimacion_actual)}`)}) Tj`, 'ET');
+  portadaPages.push({
+    title: portadaIdx === 1 ? 'HOJA PORTADA — ESTIMACIÓN DE SERVICIOS EJECUTADOS' : `HOJA PORTADA — CONTINUACIÓN (${portadaIdx})`,
+    lines: curP2,
+  });
 
-  // Página 3: Hoja Resumen
-  const p3: string[] = [];
-  drawHeader(p3, data, 'HOJA RESUMEN — RESUMEN POR PARTIDA', 3, 3);
+  // Página Final: Hoja Resumen
+  const p3Body: string[] = [];
   let yRes = 500;
-  for (const r of data.resumen_partidas) {
-    p3.push('BT', '/F1 7.5 Tf', '0.15 0.15 0.15 rg', `36 ${yRes} Td`, `(${escapePdfText(`${r.codigo_partida}  ${r.nombre_partida}: ${fmtMoney(r.importe)}`)}) Tj`, 'ET');
-    yRes -= 15;
+  for (const r of data.resumen_partidas.slice(0, 14)) {
+    p3Body.push('BT', '/F1 7.5 Tf', '0.15 0.15 0.15 rg', `36 ${yRes} Td`, `(${escapePdfText(`${r.codigo_partida}  ${r.nombre_partida}: ${fmtMoney(r.importe)}`)}) Tj`, 'ET');
+    yRes -= 13;
   }
-  p3.push(
-    'BT', '/F2 7.5 Tf', '0.1 0.22 0.42 rg', '36 320 Td', `(${escapePdfText(`SUBTOTAL SIN I.V.A. NI AMORTIZACIÓN: ${fmtMoney(data.importes_sin_iva.estimacion_actual)} ${data.importe_bruto_letras}`)}) Tj`, 'ET',
-    'BT', '/F2 7.5 Tf', '0.05 0.35 0.20 rg', '36 290 Td', `(${escapePdfText(`NETO A RECIBIR (CON AMORTIZACIÓN, I.V.A. Y RETENCIÓN 0.5% S.F.P.): ${fmtMoney(data.neto_a_recibir.neto_a_recibir)} ${data.neto_recibir_letras}`)}) Tj`, 'ET',
+  const baseResY = Math.min(yRes - 10, 320);
+  p3Body.push(
+    'BT', '/F2 7.5 Tf', '0.1 0.22 0.42 rg', `36 ${baseResY} Td`, `(${escapePdfText(`SUBTOTAL SIN I.V.A. NI AMORTIZACIÓN: ${fmtMoney(data.importes_sin_iva.estimacion_actual)} ${data.importe_bruto_letras}`)}) Tj`, 'ET',
+    'BT', '/F2 7.5 Tf', '0.05 0.35 0.20 rg', `36 ${baseResY - 24} Td`, `(${escapePdfText(`NETO A RECIBIR (CON AMORTIZACIÓN, I.V.A. Y RETENCIÓN 0.5% S.F.P.): ${fmtMoney(data.neto_a_recibir.neto_a_recibir)} ${data.neto_recibir_letras}`)}) Tj`, 'ET',
   );
 
+  const totalHojas = 1 + portadaPages.length + 1;
+  const p1Fixed = p1.map((l) => (l.includes('HOJA: 1 DE 3') ? `(${escapePdfText(`HOJA: 1 DE ${totalHojas}`)})` : l));
+  const allPages = [p1Fixed.join('\n')];
+  portadaPages.forEach((pg, idx) => {
+    const hdr: string[] = [];
+    drawHeader(hdr, data, pg.title, 2 + idx, totalHojas);
+    allPages.push([...hdr, ...pg.lines].join('\n'));
+  });
+  const p3Hdr: string[] = [];
+  drawHeader(p3Hdr, data, 'HOJA RESUMEN — RESUMEN POR PARTIDA', totalHojas, totalHojas);
+  allPages.push([...p3Hdr, ...p3Body].join('\n'));
+
   return {
-    blob: buildMultiPagePdfBlob([p1.join('\n'), p2.join('\n'), p3.join('\n')], true),
+    blob: buildMultiPagePdfBlob(allPages, true),
     nombreArchivo: `Estimacion_${String(data.estimacion.numero_estimacion).padStart(2, '0')}_${data.clave_obra}.pdf`,
   };
 }
