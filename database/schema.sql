@@ -301,6 +301,9 @@ CREATE TABLE IF NOT EXISTS detalle_estimaciones (
 CREATE INDEX IF NOT EXISTS idx_conceptos_catalogo ON conceptos(id_catalogo) WHERE activo = TRUE;
 CREATE INDEX IF NOT EXISTS idx_conceptos_clave ON conceptos(clave_concepto);
 CREATE INDEX IF NOT EXISTS idx_reportes_obra_fecha ON reportes_diarios(id_obra, fecha_reporte);
+CREATE INDEX IF NOT EXISTS idx_fotos_reporte ON fotos_reporte(id_reporte);
+CREATE INDEX IF NOT EXISTS idx_incidencias_reporte ON incidencias_reporte(id_reporte);
+CREATE INDEX IF NOT EXISTS idx_incidencias_estatus ON incidencias_reporte(estatus);
 CREATE INDEX IF NOT EXISTS idx_estimaciones_obra ON estimaciones(id_obra);
 CREATE INDEX IF NOT EXISTS idx_asignaciones_usuario ON asignaciones_obra(id_usuario) WHERE activo = TRUE;
 

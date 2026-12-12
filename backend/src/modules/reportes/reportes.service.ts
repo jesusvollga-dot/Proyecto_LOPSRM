@@ -15,6 +15,7 @@ import { Obra } from '../obras/entities/obra.entity.js';
 import { User } from '../users/entities/user.entity.js';
 import { CreateReporteDiarioDto } from './dto/create-reporte-diario.dto.js';
 import { FilterReportesDto } from './dto/filter-reportes.dto.js';
+import { UpdateIncidenciaDto } from './dto/update-incidencia.dto.js';
 import { RoleEnum } from '../../common/enums/role.enum.js';
 
 @Injectable()
@@ -81,8 +82,14 @@ export class ReportesService {
       }
     }
 
-    // 4. Validar límite de fotos (máximo 6 según RF-13)
-    if (dto.fotos && dto.fotos.length > 6) {
+    // 4. Validar fotografías (HU-045: exigir exactamente 6 fotografías)
+    if (dto.exigir_seis_fotos) {
+      if (!dto.fotos || dto.fotos.length !== 6) {
+        throw new BadRequestException(
+          `El reporte solo puede guardarse cuando contiene exactamente 6 fotografías. Actualmente cuenta con ${dto.fotos?.length ?? 0}.`,
+        );
+      }
+    } else if (dto.fotos && dto.fotos.length > 6) {
       throw new BadRequestException('El reporte permite un máximo de 6 fotografías de evidencia (RF-13).');
     }
 
@@ -208,5 +215,135 @@ export class ReportesService {
     });
 
     return reporte;
+  }
+
+  /**
+   * HU-042 & HU-043: Obtener histórico de avance físico acumulado e incrementos diarios
+   */
+  async obtenerHistoricoAvance(idObra: number) {
+    const obra = await this.obraRepository.findOne({ where: { id_obra: idObra, activo: true } });
+    if (!obra) {
+      throw new NotFoundException(`La obra con ID ${idObra} no existe.`);
+    }
+
+    const reportes = await this.reporteRepository.find({
+      where: { id_obra: idObra, activo: true },
+      order: { fecha_reporte: 'ASC' },
+      relations: { supervisor: true, fotos: true, incidencias: true },
+    });
+
+    let avanceAnterior = 0;
+    const historico = reportes.map((r) => {
+      const avanceActual = Number(r.avance_fisico_acumulado);
+      const incremento = Math.max(0, Number((avanceActual - avanceAnterior).toFixed(2)));
+      avanceAnterior = avanceActual;
+      return {
+        id_reporte: r.id_reporte,
+        fecha_reporte: r.fecha_reporte,
+        clima: r.clima,
+        avance_fisico_acumulado: avanceActual,
+        incremento_diario: incremento,
+        supervisor: r.supervisor ? r.supervisor.nombre_completo : 'Supervisor',
+        cantidad_fotos: r.fotos?.length ?? 0,
+        cantidad_incidencias: r.incidencias?.length ?? 0,
+        actividades_realizadas: r.actividades_realizadas,
+      };
+    });
+
+    return {
+      id_obra: obra.id_obra,
+      clave_obra: obra.clave_obra,
+      nombre_obra: obra.nombre_obra,
+      total_reportes: reportes.length,
+      avance_actual:
+        reportes.length > 0 ? Number(reportes[reportes.length - 1].avance_fisico_acumulado) : 0,
+      historico,
+    };
+  }
+
+  /**
+   * HU-041: Consultar problemas e interferencias registrados en la obra
+   */
+  async obtenerIncidenciasObra(idObra: number) {
+    const obra = await this.obraRepository.findOne({ where: { id_obra: idObra, activo: true } });
+    if (!obra) {
+      throw new NotFoundException(`La obra con ID ${idObra} no existe.`);
+    }
+
+    const incidencias = await this.incidenciaRepository
+      .createQueryBuilder('inc')
+      .innerJoinAndSelect('inc.reporte', 'r')
+      .leftJoinAndSelect('r.supervisor', 'supervisor')
+      .where('r.id_obra = :idObra', { idObra })
+      .andWhere('r.activo = true')
+      .orderBy('inc.fecha_creacion', 'DESC')
+      .getMany();
+
+    return incidencias.map((inc) => ({
+      id_incidencia: inc.id_incidencia,
+      id_reporte: inc.id_reporte,
+      fecha_reporte: inc.reporte?.fecha_reporte,
+      supervisor: inc.reporte?.supervisor?.nombre_completo || 'Supervisor',
+      tipo: inc.tipo,
+      descripcion: inc.descripcion,
+      acciones_a_seguir: inc.acciones_a_seguir,
+      estatus: inc.estatus,
+      fecha_solucion: inc.fecha_solucion,
+      fecha_creacion: inc.fecha_creacion,
+    }));
+  }
+
+  /**
+   * HU-041: Actualizar o resolver una incidencia / interferencia de obra
+   */
+  async resolverIncidencia(idIncidencia: number, dto: UpdateIncidenciaDto) {
+    const incidencia = await this.incidenciaRepository.findOne({
+      where: { id_incidencia: idIncidencia },
+      relations: { reporte: true },
+    });
+    if (!incidencia) {
+      throw new NotFoundException(`La incidencia con ID ${idIncidencia} no existe.`);
+    }
+
+    if (dto.estatus) incidencia.estatus = dto.estatus;
+    if (dto.fecha_solucion !== undefined) incidencia.fecha_solucion = dto.fecha_solucion;
+    if (dto.acciones_a_seguir !== undefined) incidencia.acciones_a_seguir = dto.acciones_a_seguir;
+
+    return this.incidenciaRepository.save(incidencia);
+  }
+
+  /**
+   * HU-046: Visualizar galería fotográfica de la obra o reporte
+   */
+  async obtenerGaleriaObra(idObra: number, idReporte?: number) {
+    const obra = await this.obraRepository.findOne({ where: { id_obra: idObra, activo: true } });
+    if (!obra) {
+      throw new NotFoundException(`La obra con ID ${idObra} no existe.`);
+    }
+
+    const qb = this.fotoRepository
+      .createQueryBuilder('f')
+      .innerJoinAndSelect('f.reporte', 'r')
+      .where('r.id_obra = :idObra', { idObra })
+      .andWhere('r.activo = true');
+
+    if (idReporte) {
+      qb.andWhere('f.id_reporte = :idReporte', { idReporte });
+    }
+
+    qb.orderBy('r.fecha_reporte', 'DESC').addOrderBy('f.numero_foto', 'ASC');
+
+    const fotos = await qb.getMany();
+
+    return fotos.map((f) => ({
+      id_foto: f.id_foto,
+      id_reporte: f.id_reporte,
+      fecha_reporte: f.reporte?.fecha_reporte,
+      numero_foto: f.numero_foto,
+      url_archivo: f.url_archivo,
+      descripcion_foto: f.descripcion_foto,
+      fecha_subida: f.fecha_subida,
+      avance_fisico_acumulado: f.reporte?.avance_fisico_acumulado,
+    }));
   }
 }

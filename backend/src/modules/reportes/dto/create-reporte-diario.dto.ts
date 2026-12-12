@@ -97,19 +97,19 @@ export class IncidenciaInputDto {
 }
 
 export class CreateReporteDiarioDto {
-  @ApiProperty({ example: 1, description: 'ID de la obra a la que pertenece el reporte (HU-034)' })
+  @ApiProperty({ example: 1, description: 'ID de la obra a la que pertenece el reporte' })
   @IsNumber({}, { message: 'El ID de obra debe ser un entero' })
   @IsNotEmpty({ message: 'El ID de obra es obligatorio' })
   id_obra: number;
 
-  @ApiProperty({ example: '2026-11-09', description: 'Fecha de la jornada reportada (HU-034)' })
+  @ApiProperty({ example: '2026-11-09', description: 'Fecha de la jornada reportada' })
   @IsDateString({}, { message: 'La fecha del reporte debe tener formato YYYY-MM-DD' })
   @IsNotEmpty({ message: 'La fecha del reporte es obligatoria' })
   fecha_reporte: string;
 
   @ApiProperty({
     example: 'Soleado',
-    description: 'Condición meteorológica de la jornada (HU-035)',
+    description: 'Condición meteorológica de la jornada',
     enum: ['Soleado', 'Parcialmente Nublado', 'Nublado', 'Lluvia Ligera', 'Lluvia Fuerte', 'Tormenta'],
   })
   @IsString({ message: 'El clima debe ser una cadena válida' })
@@ -118,7 +118,7 @@ export class CreateReporteDiarioDto {
   })
   clima: string;
 
-  @ApiPropertyOptional({ example: 28.5, description: 'Temperatura registrada en grados Celsius (HU-035)' })
+  @ApiPropertyOptional({ example: 28.5, description: 'Temperatura registrada en grados Celsius' })
   @IsOptional()
   @IsNumber({}, { message: 'La temperatura debe ser un número' })
   temperatura_celsius?: number;
@@ -128,19 +128,19 @@ export class CreateReporteDiarioDto {
   @IsString()
   observaciones_clima?: string;
 
-  @ApiPropertyOptional({ example: true, description: 'Indicador de señalamiento preventivo en obra (HU-036)' })
+  @ApiPropertyOptional({ example: true, description: 'Indicador de señalamiento preventivo en obra' })
   @IsOptional()
   @IsBoolean()
   senalamiento_preventivo?: boolean;
 
-  @ApiPropertyOptional({ example: 'Condiciones de obra óptimas, delimitación perimetral completa', description: 'Condiciones de seguridad (HU-036)' })
+  @ApiPropertyOptional({ example: 'Condiciones de obra óptimas, delimitación perimetral completa', description: 'Condiciones de seguridad' })
   @IsOptional()
   @IsString()
   condiciones_seguridad?: string;
 
   @ApiPropertyOptional({
     example: { senalizacion: true, extintores: true, botiquin: true, orden_limpieza: true },
-    description: 'Checklist detallado de seguridad (HU-036)',
+    description: 'Checklist detallado de seguridad',
   })
   @IsOptional()
   checklist_seguridad?: Record<string, boolean>;
@@ -150,19 +150,19 @@ export class CreateReporteDiarioDto {
   @IsString()
   observaciones_seguridad?: string;
 
-  @ApiPropertyOptional({ example: true, description: 'Cumplimiento general del equipo de protección personal (HU-037)' })
+  @ApiPropertyOptional({ example: true, description: 'Cumplimiento general del equipo de protección personal' })
   @IsOptional()
   @IsBoolean()
   equipo_proteccion_epp?: boolean;
 
   @ApiPropertyOptional({
     example: { casco: true, chaleco: true, botas: true, guantes: true, lentes: true, arnes: true },
-    description: 'Checklist de EPP por elementos (HU-037)',
+    description: 'Checklist de EPP por elementos',
   })
   @IsOptional()
   checklist_epp?: Record<string, boolean>;
 
-  @ApiPropertyOptional({ example: 'Personal al 100% con casco y botas con casquillo', description: 'Observaciones de EPP (HU-037)' })
+  @ApiPropertyOptional({ example: 'Personal al 100% con casco y botas con casquillo', description: 'Observaciones de EPP' })
   @IsOptional()
   @IsString()
   observaciones_epp?: string;
@@ -179,7 +179,7 @@ export class CreateReporteDiarioDto {
 
   @ApiPropertyOptional({
     type: [PersonalCuadrillaDto],
-    description: 'Lista de personal presente y cuadrillas durante la jornada (HU-038)',
+    description: 'Lista de personal presente y cuadrillas durante la jornada',
   })
   @IsOptional()
   @IsArray()
@@ -187,7 +187,7 @@ export class CreateReporteDiarioDto {
 
   @ApiPropertyOptional({
     type: [MaquinariaSitioDto],
-    description: 'Lista de maquinaria utilizada en la obra (HU-039)',
+    description: 'Lista de maquinaria utilizada en la obra',
   })
   @IsOptional()
   @IsArray()
@@ -195,7 +195,7 @@ export class CreateReporteDiarioDto {
 
   @ApiPropertyOptional({
     example: 'Habilitado de acero para contratrabes de cimentación y excavación zanjas',
-    description: 'Descripción de las actividades realizadas durante la jornada (HU-034)',
+    description: 'Descripción de las actividades realizadas durante la jornada',
   })
   @IsOptional()
   @IsString()
@@ -212,6 +212,14 @@ export class CreateReporteDiarioDto {
   @IsOptional()
   @IsDateString()
   fecha_estimada_fin?: string;
+
+  @ApiPropertyOptional({
+    example: true,
+    description: 'Exigir exactamente 6 fotografías por reporte para estandarizar la evidencia de campo',
+  })
+  @IsOptional()
+  @IsBoolean()
+  exigir_seis_fotos?: boolean;
 
   @ApiPropertyOptional({
     type: [FotoReporteInputDto],

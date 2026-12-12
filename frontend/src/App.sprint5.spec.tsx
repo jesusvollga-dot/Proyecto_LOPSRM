@@ -288,15 +288,15 @@ describe('Sprint 5: Catálogos Modificados, Extraordinarios y Auditoría (HU-027
     });
     await user.click(btnAbrir);
 
-    // Verificar que aparece el botón de Crear Catálogo Modificado (HU-027)
+    // Verificar que aparece el botón de Crear Catálogo Modificado
     const btnModificado = await screen.findByRole('button', {
-      name: /\+ Crear Catálogo Modificado \(HU-027\)/i,
+      name: /\+ Crear Catálogo Modificado/i,
     });
     expect(btnModificado).toBeInTheDocument();
 
     // Abrir modal
     await user.click(btnModificado);
-    expect(screen.getByText(/HU-027: Crear Catálogo Modificado/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Crear Catálogo Modificado/i })).toBeInTheDocument();
     expect(screen.getByText(/Preservación del Catálogo Original/i)).toBeInTheDocument();
   });
 
@@ -309,13 +309,13 @@ describe('Sprint 5: Catálogos Modificados, Extraordinarios y Auditoría (HU-027
     });
     await user.click(btnAbrir);
 
-    // Botón Concepto Extraordinario (HU-028)
+    // Botón Concepto Extraordinario
     const btnExtra = await screen.findByRole('button', {
-      name: /\+ Concepto Extraordinario \(HU-028\)/i,
+      name: /\+ Concepto Extraordinario/i,
     });
     await user.click(btnExtra);
 
-    expect(screen.getByText(/HU-028: Registrar Concepto Extraordinario/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Registrar Concepto Extraordinario$/i)).toBeInTheDocument();
 
     // Llenar campos requeridos
     const descInput = screen.getByPlaceholderText(/Detalle de las actividades/i);
@@ -346,9 +346,9 @@ describe('Sprint 5: Catálogos Modificados, Extraordinarios y Auditoría (HU-027
     });
     await user.click(btnAbrir);
 
-    // Cambiar a pestaña de Convenios (HU-029)
+    // Cambiar a pestaña de Convenios
     const tabConvenios = await screen.findByRole('button', {
-      name: /Convenios de Volumen \(HU-029\)/i,
+      name: /Convenios de Volumen/i,
     });
     await user.click(tabConvenios);
 
@@ -358,11 +358,11 @@ describe('Sprint 5: Catálogos Modificados, Extraordinarios y Auditoría (HU-027
 
     // Abrir modal de alta de convenio
     const btnNuevoConvenio = screen.getByRole('button', {
-      name: /\+ Registrar Convenio de Volumen \(HU-029\)/i,
+      name: /\+ Registrar Convenio de Volumen/i,
     });
     await user.click(btnNuevoConvenio);
 
-    expect(screen.getByText(/HU-029: Registrar Convenio de Volumen/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Registrar Convenio de Volumen$/i)).toBeInTheDocument();
   });
 
   it('HU-030 & HU-031: en catálogo modificado debe permitir modificar volumen y justificación', async () => {
@@ -386,7 +386,7 @@ describe('Sprint 5: Catálogos Modificados, Extraordinarios y Auditoría (HU-027
     });
     await user.click(btnModVolumen);
 
-    expect(screen.getByText(/HU-030\/031: Modificar Volumen/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^Modificar Volumen$/i })).toBeInTheDocument();
 
     // Ingresar nueva cantidad y justificación técnica
     const cantInput = screen.getByPlaceholderText(/Nueva cantidad autorizada/i);

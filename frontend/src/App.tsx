@@ -40,6 +40,12 @@ import {
   Search,
   UploadCloud,
   File,
+  Image as ImageIcon,
+  ZoomIn,
+  ZoomOut,
+  ChevronLeft,
+  ChevronRight,
+  TrendingUp,
 } from 'lucide-react';
 
 interface Role {
@@ -253,11 +259,15 @@ export const CATALOGO_MAQUINARIA_EQUIPO: string[] = [
 
 interface FotoReporteItem {
   id_foto?: number;
+  id_reporte?: number;
   numero_foto: number;
   url_archivo: string;
   descripcion_foto?: string;
   nombre_archivo?: string;
   tipo_archivo?: 'image' | 'pdf' | 'doc';
+  fecha_subida?: string;
+  fecha_reporte?: string;
+  avance_fisico_acumulado?: number;
 }
 
 const getTipoArchivoFromUrl = (url: string): 'image' | 'pdf' | 'doc' => {
@@ -427,7 +437,7 @@ export default function App() {
     'Revisión final de proyecto ejecutivo y matriz de precios unitarios autorizada conforme a la LOPSRM.',
   );
 
-  // Formulario Alta de Obra (HU-007, HU-008, HU-009)
+  // Formulario Alta de Obra
   const [claveObra, setClaveObra] = useState('');
   const [nombreObra, setNombreObra] = useState('');
   const [numeroContrato, setNumeroContrato] = useState('');
@@ -435,7 +445,6 @@ export default function App() {
   const [porcentajeAnticipo, setPorcentajeAnticipo] = useState<number>(30);
   const [fechaInicio, setFechaInicio] = useState('');
   const [fechaTermino, setFechaTermino] = useState('');
-
   // Modal para Avisos Legales, Términos y Normatividad CDMX
   const [legalModalContent, setLegalModalContent] = useState<
     'terminos' | 'privacidad' | 'licencias' | 'normatividad' | 'contraloria' | null
@@ -529,6 +538,36 @@ export default function App() {
   const [nuevaFotoDesc, setNuevaFotoDesc] = useState('');
   const [subiendoArchivo, setSubiendoArchivo] = useState(false);
   const [modoUrlManual, setModoUrlManual] = useState(false);
+
+  // =========================================================================
+  // Sprint 7: Avance Físico, Interferencias y Fotografías (HU-041 a HU-046)
+  // =========================================================================
+  // HU-041: Incidencias e Interferencias en obra
+  const [reporteIncidencias, setReporteIncidencias] = useState<IncidenciaReporteItem[]>([]);
+  const [nuevaIncidenciaTipo, setNuevaIncidenciaTipo] = useState('Interferencia');
+  const [nuevaIncidenciaDesc, setNuevaIncidenciaDesc] = useState('');
+  const [nuevaIncidenciaAcciones, setNuevaIncidenciaAcciones] = useState('');
+  const [nuevaIncidenciaEstatus, setNuevaIncidenciaEstatus] = useState('Pendiente');
+  const [nuevaIncidenciaFechaSolucion, setNuevaIncidenciaFechaSolucion] = useState('');
+  const [isIncidenciasObraModalOpen, setIsIncidenciasObraModalOpen] = useState(false);
+  const [incidenciasObraLista, setIncidenciasObraLista] = useState<any[]>([]);
+  const [loadingIncidenciasObra, setLoadingIncidenciasObra] = useState(false);
+
+  // HU-042 / HU-043: Histórico de Avance Físico
+  const [isHistoricoModalOpen, setIsHistoricoModalOpen] = useState(false);
+  const [historicoAvanceData, setHistoricoAvanceData] = useState<any>(null);
+  const [loadingHistorico, setLoadingHistorico] = useState(false);
+
+  // HU-044 / HU-045: Exactamente 6 Fotografías
+  const [exigirExactamente6Fotos, setExigirExactamente6Fotos] = useState(false);
+
+  // HU-046: Galería Fotográfica y Visor Lightbox
+  const [isGaleriaModalOpen, setIsGaleriaModalOpen] = useState(false);
+  const [galeriaFotos, setGaleriaFotos] = useState<any[]>([]);
+  const [fotoActivaIndex, setFotoActivaIndex] = useState(0);
+  const [zoomNivel, setZoomNivel] = useState<1 | 1.5 | 2>(1);
+  const [loadingGaleria, setLoadingGaleria] = useState(false);
+  const [galeriaTitulo, setGaleriaTitulo] = useState('Galería Fotográfica de Obra');
 
   // Logout handler
   const handleLogout = useCallback(() => {
@@ -1061,7 +1100,7 @@ export default function App() {
         setNombrePartida('');
         setDescPartida('');
         setIsPartidaModalOpen(false);
-        setCatalogoMsg({ type: 'success', text: 'HU-014: Partida registrada exitosamente en el catálogo original.' });
+        setCatalogoMsg({ type: 'success', text: 'Partida registrada exitosamente en el catálogo original.' });
         if (selectedObraForCatalogo) fetchCatalogoPorObra(selectedObraForCatalogo.id_obra);
       } else {
         const err = await res.json().catch(() => ({}));
@@ -1098,7 +1137,7 @@ export default function App() {
         setDescSubpartida('');
         setSelectedPartidaId('');
         setIsSubpartidaModalOpen(false);
-        setCatalogoMsg({ type: 'success', text: 'HU-015: Subpartida asociada a la partida correctamente.' });
+        setCatalogoMsg({ type: 'success', text: 'Subpartida asociada a la partida correctamente.' });
         if (selectedObraForCatalogo) fetchCatalogoPorObra(selectedObraForCatalogo.id_obra);
       } else {
         const err = await res.json().catch(() => ({}));
@@ -1153,7 +1192,7 @@ export default function App() {
         setIsConceptoModalOpen(false);
         setCatalogoMsg({
           type: 'success',
-          text: 'HU-016/HU-017: Concepto guardado con ID único e importe calculado automáticamente.',
+          text: 'Concepto guardado con ID único e importe calculado automáticamente.',
         });
         if (selectedObraForCatalogo) fetchCatalogoPorObra(selectedObraForCatalogo.id_obra);
       } else {
@@ -1182,7 +1221,7 @@ export default function App() {
         setIsBloquearModalOpen(false);
         setCatalogoMsg({
           type: 'success',
-          text: 'HU-018: Catálogo original finalizado y BLOQUEADO formalmente. Se impiden modificaciones directas (HU-019).',
+          text: 'Catálogo original finalizado y BLOQUEADO formalmente. Se impiden modificaciones directas.',
         });
         if (selectedObraForCatalogo) fetchCatalogoPorObra(selectedObraForCatalogo.id_obra);
       } else {
@@ -1200,7 +1239,7 @@ export default function App() {
     if (catalogoActual.estatus_aprobacion === 'BLOQUEADO') {
       setCatalogoMsg({
         type: 'error',
-        text: 'HU-019: ACCIÓN DENEGADA. El catálogo original está BLOQUEADO conforme al Art. 59 LOPSRM. Se rechaza cualquier modificación directa.',
+        text: 'ACCIÓN DENEGADA. El catálogo original está BLOQUEADO conforme al Art. 59 LOPSRM. Se rechaza cualquier modificación directa.',
       });
       return;
     }
@@ -1257,7 +1296,7 @@ export default function App() {
         setConvenioModificadoId('');
         setCatalogoMsg({
           type: 'success',
-          text: `HU-027: Catálogo modificado Versión ${nuevoCat.version} creado exitosamente clonando la estructura base sin alterar el original.`,
+          text: `Catálogo modificado Versión ${nuevoCat.version} creado exitosamente clonando la estructura base sin alterar el original.`,
         });
         fetchTodosCatalogos(selectedObraForCatalogo.id_obra);
         fetchAuditoria(selectedObraForCatalogo.id_obra);
@@ -1306,7 +1345,7 @@ export default function App() {
         setJustificacionExtra('');
         setCatalogoMsg({
           type: 'success',
-          text: `HU-028: Concepto extraordinario '${nuevoConc.clave_concepto}' registrado formalmente con importe calculado.`,
+          text: `Concepto extraordinario '${nuevoConc.clave_concepto}' registrado formalmente con importe calculado.`,
         });
         fetchTodosCatalogos(selectedObraForCatalogo.id_obra);
         // Si estamos viendo el catálogo extraordinario, refrescarlo
@@ -1363,7 +1402,7 @@ export default function App() {
         setCatalogoAsociadoConvenioId('');
         setCatalogoMsg({
           type: 'success',
-          text: `HU-029: Convenio de volumen '${nuevoConv.numero_convenio}' registrado exitosamente y relacionado con la obra.`,
+          text: `Convenio de volumen '${nuevoConv.numero_convenio}' registrado exitosamente y relacionado con la obra.`,
         });
         fetchConvenios(selectedObraForCatalogo.id_obra);
         fetchTodosCatalogos(selectedObraForCatalogo.id_obra);
@@ -1404,7 +1443,7 @@ export default function App() {
         setJustificacionVolumen('');
         setCatalogoMsg({
           type: 'success',
-          text: `HU-030/031: Volumen de '${concActualizado.clave_concepto}' modificado a ${concActualizado.cantidad}. Modificación registrada con auditoría y timestamp pericial.`,
+          text: `Volumen de '${concActualizado.clave_concepto}' modificado a ${concActualizado.cantidad}. Modificación registrada con auditoría y timestamp pericial.`,
         });
         seleccionarCatalogoPorId(catalogoActual.id_catalogo);
         if (selectedObraForCatalogo) fetchAuditoria(selectedObraForCatalogo.id_obra);
@@ -1519,6 +1558,13 @@ export default function App() {
     setReporteFotos([]);
     setNuevaFotoUrl('');
     setNuevaFotoDesc('');
+    setReporteIncidencias([]);
+    setNuevaIncidenciaTipo('Interferencia');
+    setNuevaIncidenciaDesc('');
+    setNuevaIncidenciaAcciones('');
+    setNuevaIncidenciaEstatus('Pendiente');
+    setNuevaIncidenciaFechaSolucion('');
+    setExigirExactamente6Fotos(false);
 
     // Consultar último avance para sugerir
     if (obraId) {
@@ -1554,7 +1600,7 @@ export default function App() {
     if (!token || !reporteObraId) return;
 
     if (!reporteActividades.trim()) {
-      setBitacoraMsg({ type: 'error', text: 'HU-034: La descripción de actividades realizadas es obligatoria.' });
+      setBitacoraMsg({ type: 'error', text: 'La descripción de actividades realizadas es obligatoria.' });
       return;
     }
 
@@ -1564,6 +1610,16 @@ export default function App() {
         text: `El avance físico (${reporteAvanceFisico}%) no puede ser inferior al último registrado (${ultimoAvanceObra}%).`,
       });
       return;
+    }
+
+    if (exigirExactamente6Fotos || (reporteFotos.length > 0 && reporteFotos.length !== 6)) {
+      if (reporteFotos.length !== 6) {
+        setBitacoraMsg({
+          type: 'error',
+          text: `El reporte solo puede guardarse cuando contiene exactamente 6 fotografías (actualmente tiene ${reporteFotos.length}).`,
+        });
+        return;
+      }
     }
 
     const payload = {
@@ -1584,7 +1640,9 @@ export default function App() {
       maquinaria_sitio: reporteMaquinaria,
       actividades_realizadas: reporteActividades.trim(),
       avance_fisico_acumulado: Number(reporteAvanceFisico) || 0,
+      exigir_seis_fotos: exigirExactamente6Fotos,
       fotos: reporteFotos.length > 0 ? reporteFotos : undefined,
+      incidencias: reporteIncidencias.length > 0 ? reporteIncidencias : undefined,
     };
 
     try {
@@ -1602,8 +1660,9 @@ export default function App() {
         setIsNuevoReporteModalOpen(false);
         setBitacoraMsg({
           type: 'success',
-          text: `HU-034 a HU-039: Reporte diario del día ${nuevoReporte.fecha_reporte} registrado exitosamente en la bitácora de supervisión.`,
+          text: `Reporte diario del día ${nuevoReporte.fecha_reporte} registrado exitosamente en la bitácora de supervisión.`,
         });
+
         fetchBitacora(selectedObraForBitacora ? selectedObraForBitacora.id_obra : undefined);
       } else {
         const err = await res.json().catch(() => ({}));
@@ -1680,15 +1739,28 @@ export default function App() {
     setReporteMaquinaria((prev) => prev.filter((_, idx) => idx !== index));
   };
 
-  // Manejadores de fotografías y evidencias documentales (RF-13)
+  // Manejadores de fotografías de evidencia (RF-13 — exclusivamente imágenes, prohibido subir reportes externos en PDF)
   const handleSubirArchivoEvidencia = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0 || !token) return;
 
+    const archivosInvalidos = Array.from(files).filter((file) => {
+      const ext = file.name.split('.').pop()?.toLowerCase() || '';
+      return !['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'].includes(ext);
+    });
+    if (archivosInvalidos.length > 0) {
+      setBitacoraMsg({
+        type: 'error',
+        text: 'No se permite subir reportes externos en PDF ni documentos en esta sección. Adjunte únicamente fotografías (JPG, PNG, WEBP) y utilice la plantilla PDF automática del sistema.',
+      });
+      e.target.value = '';
+      return;
+    }
+
     if (reporteFotos.length + files.length > 6) {
       setBitacoraMsg({
         type: 'error',
-        text: `Normativa RF-13: Se permite un máximo de 6 evidencias por reporte diario. Actualmente tiene ${reporteFotos.length} y seleccionó ${files.length}.`,
+        text: `Se permite un máximo de 6 fotografías por reporte diario. Actualmente tiene ${reporteFotos.length} y seleccionó ${files.length}.`,
       });
       return;
     }
@@ -1745,6 +1817,13 @@ export default function App() {
   const handleAgregarFoto = () => {
     if (!nuevaFotoUrl.trim() || reporteFotos.length >= 6) return;
     const tipo = getTipoArchivoFromUrl(nuevaFotoUrl.trim());
+    if (tipo !== 'image') {
+      setBitacoraMsg({
+        type: 'error',
+        text: 'No se permite adjuntar archivos PDF o Word externos en el reporte diario. Utilice únicamente fotografías de evidencia y descargue la plantilla PDF oficial del sistema.',
+      });
+      return;
+    }
     setReporteFotos((prev) => [
       ...prev,
       {
@@ -1764,6 +1843,160 @@ export default function App() {
         .filter((_, idx) => idx !== index)
         .map((foto, idx) => ({ ...foto, numero_foto: idx + 1 })),
     );
+  };
+
+  // =========================================================================
+  // Manejadores Sprint 7: HU-041 a HU-046
+  // =========================================================================
+
+  // HU-041: Registrar y gestionar problemas e interferencias
+  const handleAgregarIncidencia = () => {
+    if (!nuevaIncidenciaDesc.trim() || !nuevaIncidenciaAcciones.trim()) return;
+    setReporteIncidencias((prev) => [
+      ...prev,
+      {
+        tipo: nuevaIncidenciaTipo,
+        descripcion: nuevaIncidenciaDesc.trim(),
+        acciones_a_seguir: nuevaIncidenciaAcciones.trim(),
+        estatus: nuevaIncidenciaEstatus,
+        fecha_solucion: nuevaIncidenciaFechaSolucion || undefined,
+      },
+    ]);
+    setNuevaIncidenciaDesc('');
+    setNuevaIncidenciaAcciones('');
+    setNuevaIncidenciaFechaSolucion('');
+  };
+
+  const handleEliminarIncidencia = (index: number) => {
+    setReporteIncidencias((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  const fetchIncidenciasObra = async (idObra: number) => {
+    if (!token) return;
+    setLoadingIncidenciasObra(true);
+    try {
+      const res = await fetch(`/api/v1/reportes/obra/${idObra}/incidencias`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setIncidenciasObraLista(data);
+      }
+    } catch {
+      console.error('Error al cargar incidencias de la obra');
+    } finally {
+      setLoadingIncidenciasObra(false);
+    }
+  };
+
+  const handleResolverIncidencia = async (idIncidencia: number) => {
+    if (!token) return;
+    try {
+      const hoy = new Date().toISOString().split('T')[0];
+      const res = await fetch(`/api/v1/reportes/incidencias/${idIncidencia}`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          estatus: 'Solucionado',
+          fecha_solucion: hoy,
+        }),
+      });
+      if (res.ok) {
+        setIncidenciasObraLista((prev) =>
+          prev.map((inc) =>
+            inc.id_incidencia === idIncidencia
+              ? { ...inc, estatus: 'Solucionado', fecha_solucion: hoy }
+              : inc,
+          ),
+        );
+      }
+    } catch {
+      console.error('Error al resolver la incidencia');
+    }
+  };
+
+  // HU-042 / HU-043: Consultar histórico de avance físico acumulado
+  const handleAbrirHistoricoAvance = async (obra: Obra) => {
+    if (!token) return;
+    setSelectedObraForBitacora(obra);
+    setLoadingHistorico(true);
+    setIsHistoricoModalOpen(true);
+    try {
+      const res = await fetch(`/api/v1/reportes/obra/${obra.id_obra}/historico-avance`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setHistoricoAvanceData(data);
+      }
+    } catch {
+      console.error('Error al consultar el histórico de avance físico');
+    } finally {
+      setLoadingHistorico(false);
+    }
+  };
+
+  // HU-045: Helper para cargar 6 fotografías de prueba
+  const handleCargarSeisFotosMuestra = () => {
+    const fotosMuestra: FotoReporteItem[] = [
+      { numero_foto: 1, url_archivo: 'https://images.unsplash.com/photo-1541888946425-d0fbb18f15f6', descripcion_foto: 'Excavación y nivelación de terreno eje 1-A', tipo_archivo: 'image' },
+      { numero_foto: 2, url_archivo: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd', descripcion_foto: 'Armado de acero de refuerzo para zapatas', tipo_archivo: 'image' },
+      { numero_foto: 3, url_archivo: 'https://images.unsplash.com/photo-1581094288338-2314dddb7ece', descripcion_foto: 'Colado de concreto premezclado f\'c=250 kg/cm2', tipo_archivo: 'image' },
+      { numero_foto: 4, url_archivo: 'https://images.unsplash.com/photo-1590381105924-c72589b9ef3f', descripcion_foto: 'Cimbrado de trabes y colocación de puntales', tipo_archivo: 'image' },
+      { numero_foto: 5, url_archivo: 'https://images.unsplash.com/photo-1578575437130-527eed3abbec', descripcion_foto: 'Desplante de muros de mampostería', tipo_archivo: 'image' },
+      { numero_foto: 6, url_archivo: 'https://images.unsplash.com/photo-1589939705384-5185137a7f0f', descripcion_foto: 'Pruebas de revenimiento y control de calidad', tipo_archivo: 'image' },
+    ];
+    setReporteFotos(fotosMuestra);
+  };
+
+  // HU-046: Visualizar galería fotográfica en Lightbox interactivo
+  const handleAbrirGaleria = async (
+    obra: Obra,
+    idReporte?: number,
+    fotosDirectas?: FotoReporteItem[],
+  ) => {
+    setSelectedObraForBitacora(obra);
+    setFotoActivaIndex(0);
+    setZoomNivel(1);
+    setGaleriaTitulo(
+      idReporte
+        ? `Galería de Evidencias — Reporte #${idReporte} (${obra.clave_obra})`
+        : `Galería Fotográfica de Avance — ${obra.clave_obra}`,
+    );
+    setIsGaleriaModalOpen(true);
+
+    if (fotosDirectas && fotosDirectas.length > 0) {
+      setGaleriaFotos(
+        fotosDirectas.map((f) => ({
+          ...f,
+          fecha_reporte: f.fecha_reporte || todayStr,
+          avance_fisico_acumulado: f.avance_fisico_acumulado || 0,
+        })),
+      );
+      return;
+    }
+
+    if (!token) return;
+    setLoadingGaleria(true);
+    try {
+      const url = idReporte
+        ? `/api/v1/reportes/obra/${obra.id_obra}/galeria?id_reporte=${idReporte}`
+        : `/api/v1/reportes/obra/${obra.id_obra}/galeria`;
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setGaleriaFotos(data);
+      }
+    } catch {
+      console.error('Error al cargar la galería fotográfica');
+    } finally {
+      setLoadingGaleria(false);
+    }
   };
 
   // Helper para insignias de roles
@@ -1837,7 +2070,7 @@ export default function App() {
               <button
                 onClick={() => openBitacoraModal()}
                 className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center space-x-1.5 shadow-sm transition border border-indigo-500"
-                title="HU-040: Consultar Bitácora Diaria y Reportes de Supervisión"
+                title="Consultar Bitácora Diaria y Reportes de Supervisión"
               >
                 <ClipboardList className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Bitácora Diaria</span>
@@ -1904,7 +2137,7 @@ export default function App() {
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
-                  Registro (US-01)
+                  Registro de Cuenta
                 </button>
               </div>
 
@@ -1974,46 +2207,11 @@ export default function App() {
                         {loading ? <span>Autenticando...</span> : <span>Ingresar al Sistema</span>}
                       </button>
                     </form>
-
-                    <div className="mt-8 pt-6 border-t border-slate-100">
-                      <p className="text-xs text-slate-500 font-semibold mb-3 uppercase tracking-wider text-center">
-                        Accesos de Prueba Rápida
-                      </p>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEmail('admin@lopsrm.gob.mx');
-                            setPassword('AdminLOPSRM2026!');
-                          }}
-                          className="p-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium text-left transition border border-slate-200"
-                        >
-                          <div className="font-bold flex items-center text-purple-700">
-                            <Shield className="w-3.5 h-3.5 mr-1" /> Admin Maestro
-                          </div>
-                          <div className="text-[10px] text-slate-500 truncate">admin@lopsrm.gob.mx</div>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEmail('roberto.valdes@empresa.mx');
-                            setPassword('ClaveSuperint2026!');
-                          }}
-                          className="p-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium text-left transition border border-slate-200"
-                        >
-                          <div className="font-bold flex items-center text-amber-700">
-                            <Award className="w-3.5 h-3.5 mr-1" /> Superintendente
-                          </div>
-                          <div className="text-[10px] text-slate-500 truncate">roberto.valdes@...</div>
-                        </button>
-                      </div>
-                    </div>
                   </div>
                 ) : (
                   <form onSubmit={handleRegister} className="space-y-4">
                     <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 leading-relaxed">
-                      <strong>⚖️ Normativa LOPSRM (RF-01):</strong> Los nuevos usuarios se crean en estado{' '}
+                      <strong>⚖️ Normativa LOPSRM:</strong> Los nuevos usuarios se crean en estado{' '}
                       <span className="font-bold underline">inactivo</span>. El Administrador validará su cédula y
                       asignará su rol antes de que pueda iniciar sesión.
                     </div>
@@ -2294,7 +2492,7 @@ export default function App() {
                               {/* Top Bar of Card */}
                               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
                                 <div>
-                                  <div className="flex items-center space-x-2">
+                                  <div className="flex flex-wrap items-center gap-2">
                                     <span className="font-mono text-xs px-2.5 py-0.5 rounded-md bg-slate-800 text-white font-semibold">
                                       {obra.clave_obra}
                                     </span>
@@ -2312,7 +2510,7 @@ export default function App() {
                                   <h3 className="text-lg font-bold text-slate-900 mt-1">{obra.nombre_obra}</h3>
                                 </div>
 
-                                <div className="flex items-center space-x-2">
+                                <div className="flex flex-wrap items-center gap-2">
                                   <button
                                     onClick={() => openCatalogoModal(obra)}
                                     className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center space-x-1 shadow-sm"
@@ -3276,7 +3474,7 @@ export default function App() {
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-base font-bold text-slate-900 flex items-center">
-                <Layers className="w-5 h-5 text-slate-700 mr-2" /> HU-014: Registrar Partida
+                <Layers className="w-5 h-5 text-slate-700 mr-2" /> Registrar Partida
               </h3>
               <button onClick={() => setIsPartidaModalOpen(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
@@ -3354,7 +3552,7 @@ export default function App() {
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-base font-bold text-slate-900 flex items-center">
-                <PlusCircle className="w-5 h-5 text-blue-600 mr-2" /> HU-015: Registrar Subpartida
+                <PlusCircle className="w-5 h-5 text-blue-600 mr-2" /> Registrar Subpartida
               </h3>
               <button onClick={() => setIsSubpartidaModalOpen(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
@@ -3449,7 +3647,7 @@ export default function App() {
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
                 <h3 className="text-base font-bold text-slate-900 flex items-center">
-                  <Hash className="w-5 h-5 text-emerald-600 mr-2" /> HU-016 & HU-017: Capturar Concepto de Obra
+                  <Hash className="w-5 h-5 text-emerald-600 mr-2" /> Capturar Concepto de Obra
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Asignación de ID único y registro de matriz de precios unitarios
@@ -3510,7 +3708,7 @@ export default function App() {
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                    ID Único / Clave del Concepto (HU-016)
+                    ID Único / Clave del Concepto
                   </label>
                   {conceptoPartidaId && (
                     <button
@@ -3609,7 +3807,7 @@ export default function App() {
               <div className="bg-emerald-50 p-3 rounded-xl border border-emerald-200 flex items-center justify-between">
                 <div>
                   <span className="text-emerald-900 font-semibold block text-[11px]">
-                    Importe Calculado Automáticamente (RF-06):
+                    Importe Calculado Automáticamente:
                   </span>
                   <span className="text-slate-500 text-[10px]">
                     {cantidadConcepto || 0} {unidadMedida} × {formatMoney(Number(punitarioConcepto) || 0)}
@@ -3649,7 +3847,7 @@ export default function App() {
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-base font-bold text-rose-800 flex items-center">
-                <Lock className="w-5 h-5 mr-2 text-rose-600" /> HU-018: Bloquear Catálogo Original
+                <Lock className="w-5 h-5 mr-2 text-rose-600" /> Bloquear Catálogo Original
               </h3>
               <button onClick={() => setIsBloquearModalOpen(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
@@ -3664,7 +3862,7 @@ export default function App() {
                 </span>
                 <p className="text-[11px] leading-relaxed">
                   Una vez bloqueado, el catálogo original <strong>NO PODRÁ SER MODIFICADO DIRECTAMENTE</strong>.
-                  Se impedirán altas, bajas y cambios de importes o descripciones (HU-019). Esta acción formaliza la propuesta
+                  Se impedirán altas, bajas y cambios de importes o descripciones. Esta acción formaliza la propuesta
                   económica de licitación o contrato.
                 </p>
               </div>
@@ -3715,7 +3913,7 @@ export default function App() {
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-base font-bold text-blue-900 flex items-center">
-                <ArrowRightLeft className="w-5 h-5 mr-2 text-blue-600" /> HU-027: Crear Catálogo Modificado
+                <ArrowRightLeft className="w-5 h-5 mr-2 text-blue-600" /> Crear Catálogo Modificado
               </h3>
               <button onClick={() => setIsCatalogoModificadoModalOpen(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
@@ -3796,7 +3994,7 @@ export default function App() {
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
                 <h3 className="text-base font-bold text-purple-900 flex items-center">
-                  <Sparkles className="w-5 h-5 text-purple-600 mr-2" /> HU-028: Registrar Concepto Extraordinario
+                  <Sparkles className="w-5 h-5 text-purple-600 mr-2" /> Registrar Concepto Extraordinario
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Incorporación de trabajos no contemplados en el catálogo original
@@ -3811,7 +4009,7 @@ export default function App() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                    Identificador / Clave Única (HU-028)
+                    Identificador / Clave Única
                   </label>
                   <input
                     type="text"
@@ -3962,7 +4160,7 @@ export default function App() {
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 overflow-y-auto max-h-[90vh]">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-base font-bold text-slate-900 flex items-center">
-                <FileCheck className="w-5 h-5 mr-2 text-emerald-600" /> HU-029: Registrar Convenio de Volumen
+                <FileCheck className="w-5 h-5 mr-2 text-emerald-600" /> Registrar Convenio de Volumen
               </h3>
               <button onClick={() => setIsConvenioModalOpen(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
@@ -4125,7 +4323,7 @@ export default function App() {
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
                 <h3 className="text-base font-bold text-slate-900 flex items-center">
-                  <ArrowRightLeft className="w-5 h-5 mr-2 text-blue-600" /> HU-030/031: Modificar Volumen
+                  <ArrowRightLeft className="w-5 h-5 mr-2 text-blue-600" /> Modificar Volumen
                 </h3>
                 <span className="font-mono text-xs font-bold text-blue-700">
                   {conceptoParaModificar.clave_concepto}
@@ -4170,7 +4368,7 @@ export default function App() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Justificación Técnica de la Modificación (Obligatoria para Auditoría HU-033)
+                  Justificación Técnica de la Modificación (Obligatoria para Auditoría)
                 </label>
                 <textarea
                   rows={3}
@@ -4252,7 +4450,7 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="flex items-center space-x-2 self-end sm:self-auto">
+              <div className="flex items-center space-x-2 self-end sm:self-auto flex-wrap gap-y-2">
                 {(currentUser?.rol?.nombre_rol === 'SUPERVISOR' ||
                   currentUser?.rol?.nombre_rol === 'ADMINISTRADOR') && (
                   <button
@@ -4260,8 +4458,36 @@ export default function App() {
                     className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition flex items-center space-x-1.5 shadow-sm"
                   >
                     <PlusCircle className="w-4 h-4" />
-                    <span>+ Registrar Reporte Diario (HU-034)</span>
+                    <span>+ Registrar Reporte Diario</span>
                   </button>
+                )}
+                {selectedObraForBitacora && (
+                  <>
+                    <button
+                      onClick={() => handleAbrirHistoricoAvance(selectedObraForBitacora)}
+                      className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center space-x-1 shadow-sm"
+                    >
+                      <TrendingUp className="w-3.5 h-3.5" />
+                      <span>Histórico Avance</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        fetchIncidenciasObra(selectedObraForBitacora.id_obra);
+                        setIsIncidenciasObraModalOpen(true);
+                      }}
+                      className="px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition flex items-center space-x-1 shadow-sm"
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      <span>Incidencias</span>
+                    </button>
+                    <button
+                      onClick={() => handleAbrirGaleria(selectedObraForBitacora)}
+                      className="px-3 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold transition flex items-center space-x-1 shadow-sm"
+                    >
+                      <ImageIcon className="w-3.5 h-3.5" />
+                      <span>Galería</span>
+                    </button>
+                  </>
                 )}
                 <button
                   onClick={() => setIsBitacoraModalOpen(false)}
@@ -4341,7 +4567,7 @@ export default function App() {
 
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Condición Climática (HU-035)
+                  Condición Climática
                 </label>
                 <select
                   value={filtroBitacoraClima}
@@ -4385,7 +4611,7 @@ export default function App() {
                   className="px-4 py-1.5 rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 font-semibold flex items-center space-x-1"
                 >
                   <Search className="w-3.5 h-3.5" />
-                  <span>Aplicar Filtros (HU-040)</span>
+                  <span>Aplicar Filtros</span>
                 </button>
               </div>
             </div>
@@ -4453,6 +4679,29 @@ export default function App() {
                               EPP: {rep.equipo_proteccion_epp ? '100% CUMPLE' : 'INCOMPLETO'}
                             </span>
 
+                            {rep.incidencias && rep.incidencias.length > 0 && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md border bg-rose-50 text-rose-800 border-rose-200">
+                                ⚠️ {rep.incidencias.length} inc.
+                              </span>
+                            )}
+
+                            <button
+                              onClick={() => {
+                                const o = (obrasList.length > 0 ? obrasList : myWorksList).find(
+                                  (item) => item.id_obra === rep.id_obra,
+                                ) || rep.obra || selectedObraForBitacora || ({
+                                  id_obra: rep.id_obra,
+                                  clave_obra: 'OBRA',
+                                  nombre_obra: 'Obra',
+                                } as any);
+                                handleAbrirGaleria(o, rep.id_reporte, rep.fotos);
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-xs font-semibold transition flex items-center space-x-1"
+                            >
+                              <ImageIcon className="w-3.5 h-3.5" />
+                              <span>Galería ({rep.fotos?.length || 0})</span>
+                            </button>
+
                             <button
                               onClick={() => setReporteSeleccionadoDetalle(rep)}
                               className="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition flex items-center space-x-1"
@@ -4460,13 +4709,14 @@ export default function App() {
                               <Eye className="w-3.5 h-3.5" />
                               <span>Ver Detalle</span>
                             </button>
+
                           </div>
                         </div>
 
                         {/* Actividades realizadas (HU-034) */}
                         <div>
                           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                            Actividades de la Jornada (HU-034):
+                            Actividades de la Jornada:
                           </span>
                           <p className="text-xs text-slate-700 mt-0.5 font-medium line-clamp-2">
                             {rep.actividades_realizadas || 'Sin descripción capturada.'}
@@ -4476,7 +4726,7 @@ export default function App() {
                         {/* Métricas clave: Personal, Maquinaria, Avance acumulado */}
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-2.5 rounded-lg border border-slate-100 text-xs">
                           <div>
-                            <span className="text-[10px] text-slate-400 block">Personal Presente (HU-038):</span>
+                            <span className="text-[10px] text-slate-400 block">Personal Presente:</span>
                             <strong className="text-slate-800 font-semibold flex items-center">
                               <Users className="w-3.5 h-3.5 mr-1 text-indigo-600" />
                               {totalPersonal} personas ({rep.estatus_personal})
@@ -4484,7 +4734,7 @@ export default function App() {
                           </div>
 
                           <div>
-                            <span className="text-[10px] text-slate-400 block">Maquinaria en Sitio (HU-039):</span>
+                            <span className="text-[10px] text-slate-400 block">Maquinaria en Sitio:</span>
                             <strong className="text-slate-800 font-semibold flex items-center">
                               <Truck className="w-3.5 h-3.5 mr-1 text-amber-600" />
                               {totalMaquinaria} equipos operados
@@ -4528,7 +4778,7 @@ export default function App() {
               <div>
                 <h3 className="text-base font-bold text-slate-900 flex items-center">
                   <ClipboardList className="w-5 h-5 mr-2 text-indigo-600" />
-                  HU-034 a HU-039: Captura de Reporte Diario de Supervisión
+                  Captura de Reporte Diario de Supervisión
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Documentación formal de actividades, clima, seguridad, EPP, personal y maquinaria en sitio
@@ -4542,12 +4792,32 @@ export default function App() {
               </button>
             </div>
 
+            {/* Mensajes de Alerta dentro del Modal de Nuevo Reporte */}
+            {bitacoraMsg && (
+              <div
+                className={`mt-4 p-3 rounded-xl text-xs border flex items-center justify-between ${
+                  bitacoraMsg.type === 'success'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-rose-50 border-rose-200 text-rose-800'
+                }`}
+              >
+                <span>{bitacoraMsg.text}</span>
+                <button
+                  type="button"
+                  onClick={() => setBitacoraMsg(null)}
+                  className="font-bold hover:underline ml-2"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
             <form onSubmit={handleGuardarReporteDiario} className="mt-4 space-y-6 text-xs">
               {/* SECCIÓN 1: DATOS GENERALES Y ACTIVIDADES (HU-034) */}
               <div className="p-4 rounded-xl border border-indigo-100 bg-indigo-50/40 space-y-3">
                 <h4 className="font-bold text-indigo-950 uppercase tracking-wider text-[11px] flex items-center">
                   <Calendar className="w-4 h-4 mr-1.5 text-indigo-600" />
-                  1. Datos Generales de la Jornada y Actividades Realizadas (HU-034)
+                  1. Datos Generales de la Jornada y Actividades Realizadas
                 </h4>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -4556,8 +4826,26 @@ export default function App() {
                       Obra Pública
                     </label>
                     <select
+                      id="select-reporte-obra"
+                      data-testid="select-reporte-obra"
                       value={reporteObraId}
-                      onChange={(e) => setReporteObraId(Number(e.target.value))}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setReporteObraId(val);
+                        // Cargar último avance para la obra seleccionada
+                        if (val && token) {
+                          fetch(`/api/v1/reportes/obra/${val}/ultimo`, {
+                            headers: { Authorization: `Bearer ${token}` },
+                          })
+                            .then((res) => (res.ok ? res.json() : null))
+                            .then((ultimo) => {
+                              if (ultimo && ultimo.avance_fisico_acumulado) {
+                                setUltimoAvanceObra(Number(ultimo.avance_fisico_acumulado));
+                              }
+                            })
+                            .catch(() => {});
+                        }
+                      }}
                       required
                       className="w-full p-2.5 rounded-lg border border-slate-300 bg-white font-medium outline-none focus:ring-2 focus:ring-indigo-500"
                     >
@@ -4584,30 +4872,56 @@ export default function App() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                      Avance Físico Acumulado (%)
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                        Avance Físico Acumulado (%)
+                      </label>
+                      {reporteObraId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const o = (obrasList.length > 0 ? obrasList : myWorksList).find(
+                              (item) => item.id_obra === Number(reporteObraId),
+                            );
+                            if (o) handleAbrirHistoricoAvance(o);
+                          }}
+                          className="text-[10px] text-indigo-600 hover:text-indigo-800 font-semibold underline"
+                        >
+                          Ver Histórico
+                        </button>
+                      )}
+                    </div>
                     <input
                       type="number"
                       step="0.01"
-                      min={ultimoAvanceObra}
+                      min="0"
                       max="100"
                       value={reporteAvanceFisico}
                       onChange={(e) =>
                         setReporteAvanceFisico(e.target.value === '' ? '' : Number(e.target.value))
                       }
                       placeholder={`Mínimo ${ultimoAvanceObra}%`}
-                      className="w-full p-2.5 rounded-lg border border-slate-300 bg-white font-mono font-bold outline-none focus:ring-2 focus:ring-indigo-500"
+                      className={`w-full p-2.5 rounded-lg border font-mono font-bold outline-none focus:ring-2 ${
+                        reporteAvanceFisico !== '' && Number(reporteAvanceFisico) < ultimoAvanceObra
+                          ? 'border-rose-400 bg-rose-50 text-rose-800 focus:ring-rose-500'
+                          : 'border-slate-300 bg-white focus:ring-indigo-500'
+                      }`}
                     />
-                    <span className="text-[10px] text-slate-400 mt-0.5 block">
-                      Último avance registrado: {ultimoAvanceObra}%
-                    </span>
+                    {reporteAvanceFisico !== '' && Number(reporteAvanceFisico) < ultimoAvanceObra ? (
+                      <span className="text-[10px] text-rose-600 font-semibold mt-0.5 block">
+                        ⚠️ El avance físico no puede ser menor al último reportado ({ultimoAvanceObra}%).
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-slate-500 mt-0.5 block">
+                        Último avance: {ultimoAvanceObra}% (Avance actual &ge; último avance registrado)
+                      </span>
+                    )}
                   </div>
                 </div>
 
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                    Actividades Realizadas Durante la Jornada (HU-034) *
+                    Actividades Realizadas Durante la Jornada *
                   </label>
                   <textarea
                     rows={3}
@@ -4624,7 +4938,7 @@ export default function App() {
               <div className="p-4 rounded-xl border border-amber-100 bg-amber-50/40 space-y-3">
                 <h4 className="font-bold text-amber-950 uppercase tracking-wider text-[11px] flex items-center">
                   <Sun className="w-4 h-4 mr-1.5 text-amber-600" />
-                  2. Condiciones Meteorológicas (HU-035)
+                  2. Condiciones Meteorológicas
                 </h4>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -4682,7 +4996,7 @@ export default function App() {
                 <div className="flex items-center justify-between">
                   <h4 className="font-bold text-blue-950 uppercase tracking-wider text-[11px] flex items-center">
                     <Shield className="w-4 h-4 mr-1.5 text-blue-600" />
-                    3. Condiciones de Seguridad de la Obra (HU-036)
+                    3. Condiciones de Seguridad de la Obra
                   </h4>
                   <label className="flex items-center space-x-2 cursor-pointer font-semibold text-slate-700">
                     <input
@@ -4756,7 +5070,7 @@ export default function App() {
 
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                    Observaciones de Medidas Preventivas e Incidencias (HU-036)
+                    Observaciones de Medidas Preventivas e Incidencias
                   </label>
                   <input
                     type="text"
@@ -4773,7 +5087,7 @@ export default function App() {
                 <div className="flex items-center justify-between">
                   <h4 className="font-bold text-emerald-950 uppercase tracking-wider text-[11px] flex items-center">
                     <HardHat className="w-4 h-4 mr-1.5 text-emerald-600" />
-                    4. Cumplimiento de Equipo de Protección Personal - EPP (HU-037)
+                    4. Cumplimiento de Equipo de Protección Personal - EPP
                   </h4>
                   <label className="flex items-center space-x-2 cursor-pointer font-semibold text-slate-700">
                     <input
@@ -4857,7 +5171,7 @@ export default function App() {
 
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                    Observaciones sobre Cumplimiento del EPP (HU-037)
+                    Observaciones sobre Cumplimiento del EPP
                   </label>
                   <input
                     type="text"
@@ -4874,7 +5188,7 @@ export default function App() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <h4 className="font-bold text-purple-950 uppercase tracking-wider text-[11px] flex items-center">
                     <Users className="w-4 h-4 mr-1.5 text-purple-600" />
-                    5. Personal Presente en Obra y Cuadrillas (HU-038)
+                    5. Personal Presente en Obra y Cuadrillas
                   </h4>
                   <div className="flex items-center space-x-2">
                     <span className="text-[10px] text-slate-500 font-semibold uppercase">Total en Sitio:</span>
@@ -4998,7 +5312,7 @@ export default function App() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <h4 className="font-bold text-slate-900 uppercase tracking-wider text-[11px] flex items-center">
                     <Truck className="w-4 h-4 mr-1.5 text-amber-600" />
-                    6. Maquinaria y Equipo Utilizado en Sitio (HU-039)
+                    6. Maquinaria y Equipo Utilizado en Sitio
                   </h4>
                   <span className="font-mono text-xs font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
                     {reporteMaquinaria.reduce((sum, item) => sum + (Number(item.cantidad) || 0), 0)} máquinas en sitio
@@ -5135,27 +5449,59 @@ export default function App() {
                 </div>
               </div>
 
-              {/* SECCIÓN 7: EVIDENCIA FOTOGRÁFICA Y DOCUMENTAL (RF-13 - MÁXIMO 6 ARCHIVOS) */}
+              {/* SECCIÓN 7: EVIDENCIA FOTOGRÁFICA Y DOCUMENTAL (RF-13 - MÁXIMO 6 ARCHIVOS / HU-044 / HU-045) */}
               <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center space-x-1.5">
-                    <Eye className="w-4 h-4 text-indigo-600" />
+                    <ImageIcon className="w-4 h-4 text-indigo-600" />
                     <h4 className="font-bold text-slate-900 uppercase tracking-wider text-[11px]">
-                      7. Evidencia Fotográfica y Documental (Máx. 6 Archivos)
+                      7. Evidencia Fotográfica (Exigir Exactamente 6 Fotografías)
                     </h4>
                   </div>
                   <div className="flex items-center space-x-2">
                     <span className="font-mono text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded border border-indigo-200">
-                      {reporteFotos.length} / 6 evidencias
+                      {reporteFotos.length} / 6 fotos
                     </span>
+                    <button
+                      type="button"
+                      onClick={handleCargarSeisFotosMuestra}
+                      className="text-[10px] text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded font-semibold transition"
+                    >
+                      ⚡ 6 Fotos Muestra
+                    </button>
                     <button
                       type="button"
                       onClick={() => setModoUrlManual(!modoUrlManual)}
                       className="text-[10px] text-indigo-600 hover:text-indigo-800 font-semibold underline"
                     >
-                      {modoUrlManual ? 'Subir Archivo Local' : 'Ingresar URL Manual'}
+                      {modoUrlManual ? 'Subir Archivo' : 'URL Manual'}
                     </button>
                   </div>
+                </div>
+
+                {/* Control de validación estricta HU-045 */}
+                <div className="flex items-center justify-between bg-white p-2.5 rounded-lg border border-slate-200 text-xs">
+                  <label className="flex items-center space-x-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={exigirExactamente6Fotos}
+                      onChange={(e) => setExigirExactamente6Fotos(e.target.checked)}
+                      data-testid="check-exigir-6-fotos"
+                      className="rounded text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <span className="font-semibold text-slate-800">
+                      Exigir exactamente 6 fotografías normativas por reporte
+                    </span>
+                  </label>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+                      reporteFotos.length === 6
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-amber-50 text-amber-800 border-amber-200'
+                    }`}
+                  >
+                    {reporteFotos.length === 6 ? '✓ 6 de 6 fotos listas' : `Faltan ${6 - reporteFotos.length} fotos`}
+                  </span>
                 </div>
 
                 {/* Lista de Evidencias Cargadas */}
@@ -5244,7 +5590,7 @@ export default function App() {
                         <input
                           type="file"
                           multiple
-                          accept="image/*,.pdf,.docx,.doc"
+                          accept="image/jpeg,image/png,image/webp,image/gif,image/bmp"
                           onChange={handleSubirArchivoEvidencia}
                           disabled={subiendoArchivo}
                           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
@@ -5252,10 +5598,10 @@ export default function App() {
                         <div className="flex flex-col items-center justify-center space-y-1">
                           <UploadCloud className="w-7 h-7 text-indigo-500" />
                           <span className="font-bold text-slate-800 text-xs">
-                            {subiendoArchivo ? 'Subiendo archivo al servidor...' : 'Haz clic o arrastra tus archivos aquí'}
+                            {subiendoArchivo ? 'Subiendo fotografía al servidor...' : 'Haz clic o arrastra tus fotografías de evidencia aquí'}
                           </span>
                           <p className="text-[10px] text-slate-500 max-w-md">
-                            Soporta <strong>Imágenes (JPG, PNG, WEBP, GIF)</strong>, <strong>Documentos PDF</strong> y <strong>Archivos Word (.docx, .doc)</strong> hasta 30MB.
+                            Sólo se admiten <strong>Fotografías (JPG, PNG, WEBP, GIF)</strong>. No se permite subir reportes diarios externos en PDF; el reporte oficial se genera automáticamente desde la plantilla del sistema.
                           </p>
                         </div>
                       </div>
@@ -5288,6 +5634,159 @@ export default function App() {
                 )}
               </div>
 
+              {/* SECCIÓN 8: REGISTRO DE PROBLEMAS O INTERFERENCIAS EN OBRA (HU-041) */}
+              <div className="p-4 rounded-xl border border-rose-200 bg-rose-50/40 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center space-x-1.5">
+                    <AlertTriangle className="w-4 h-4 text-rose-600" />
+                    <h4 className="font-bold text-rose-950 uppercase tracking-wider text-[11px]">
+                      8. Registro de Problemas o Interferencias en Obra
+                    </h4>
+                  </div>
+                  <span className="font-mono text-[11px] font-bold text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded border border-rose-200">
+                    {reporteIncidencias.length} incidencias registradas
+                  </span>
+                </div>
+
+                <p className="text-[11px] text-slate-600">
+                  Como Supervisor, registre problemas técnicos, interferencias con ductos/servicios no previstas en proyecto o causas de fuerza mayor.
+                </p>
+
+                {/* Lista de Incidencias capturadas */}
+                {reporteIncidencias.length > 0 && (
+                  <div className="space-y-2">
+                    {reporteIncidencias.map((inc, idx) => (
+                      <div
+                        key={idx}
+                        className="bg-white p-3 rounded-xl border border-rose-200 space-y-1.5 shadow-xs"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center space-x-2">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 uppercase">
+                              {inc.tipo}
+                            </span>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+                                inc.estatus === 'Solucionado'
+                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                              }`}
+                            >
+                              {inc.estatus || 'Pendiente'}
+                            </span>
+                            {inc.fecha_solucion && (
+                              <span className="text-[10px] text-slate-500">
+                                Fecha Solución: {inc.fecha_solucion}
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleEliminarIncidencia(idx)}
+                            className="text-rose-600 hover:text-rose-800 font-semibold text-[11px]"
+                          >
+                            Eliminar
+                          </button>
+                        </div>
+                        <p className="text-slate-800 font-medium text-xs">
+                          <strong>Descripción:</strong> {inc.descripcion}
+                        </p>
+                        <p className="text-slate-600 text-[11px]">
+                          <strong>Acciones a Seguir:</strong> {inc.acciones_a_seguir}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Formulario de captura rápida de incidencias */}
+                <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-2.5">
+                  <span className="font-bold text-slate-800 block text-[11px]">
+                    + Capturar Nueva Incidencia o Interferencia
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                        Tipo de Incidencia
+                      </label>
+                      <select
+                        value={nuevaIncidenciaTipo}
+                        onChange={(e) => setNuevaIncidenciaTipo(e.target.value)}
+                        className="w-full p-2 rounded-lg border border-slate-300 bg-white text-xs outline-none focus:ring-2 focus:ring-rose-500"
+                      >
+                        <option value="Interferencia">Interferencia de Servicios</option>
+                        <option value="Problematica">Problemática Técnica</option>
+                        <option value="Suspension_Parcial">Suspensión Parcial</option>
+                        <option value="Fuerza_Mayor">Fuerza Mayor / Clima Extremo</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                        Estatus Inicial
+                      </label>
+                      <select
+                        value={nuevaIncidenciaEstatus}
+                        onChange={(e) => setNuevaIncidenciaEstatus(e.target.value)}
+                        className="w-full p-2 rounded-lg border border-slate-300 bg-white text-xs outline-none focus:ring-2 focus:ring-rose-500"
+                      >
+                        <option value="Pendiente">Pendiente de Solución</option>
+                        <option value="Solucionado">Solucionado en Jornada</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                        Fecha Compromiso Solución
+                      </label>
+                      <input
+                        type="date"
+                        value={nuevaIncidenciaFechaSolucion}
+                        onChange={(e) => setNuevaIncidenciaFechaSolucion(e.target.value)}
+                        className="w-full p-2 rounded-lg border border-slate-300 bg-white text-xs outline-none focus:ring-2 focus:ring-rose-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                      Descripción del Problema o Interferencia *
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={nuevaIncidenciaDesc}
+                      onChange={(e) => setNuevaIncidenciaDesc(e.target.value)}
+                      placeholder="Ej. Tubería de agua potable de 4 pulgadas encontrada durante excavación en eje C-2 sin plano de interferencia."
+                      className="w-full p-2 rounded-lg border border-slate-300 bg-white text-xs outline-none focus:ring-2 focus:ring-rose-500"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                    <div className="sm:col-span-9">
+                      <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                        Acciones a Seguir / Mitigación *
+                      </label>
+                      <input
+                        type="text"
+                        value={nuevaIncidenciaAcciones}
+                        onChange={(e) => setNuevaIncidenciaAcciones(e.target.value)}
+                        placeholder="Ej. Se notificó a la dependencia y se desvió el frente de excavación hacia eje D."
+                        className="w-full p-2 rounded-lg border border-slate-300 bg-white text-xs outline-none focus:ring-2 focus:ring-rose-500"
+                      />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <button
+                        type="button"
+                        onClick={handleAgregarIncidencia}
+                        className="w-full p-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs transition flex items-center justify-center shadow-xs"
+                      >
+                        + Agregar Incidencia
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               {/* BOTONES DE ACCIÓN */}
               <div className="flex space-x-3 pt-3 border-t border-slate-200">
                 <button
@@ -5301,7 +5800,7 @@ export default function App() {
                   type="submit"
                   className="flex-1 py-2.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm"
                 >
-                  Guardar Reporte Diario en Bitácora (HU-034)
+                  Guardar Reporte Diario en Bitácora
                 </button>
               </div>
             </form>
@@ -5344,7 +5843,7 @@ export default function App() {
                 </strong>
               </div>
               <div>
-                <span className="text-[10px] text-slate-400 block">Clima (HU-035):</span>
+                <span className="text-[10px] text-slate-400 block">Clima:</span>
                 <strong className="text-amber-800 font-semibold">
                   {reporteSeleccionadoDetalle.clima}{' '}
                   {reporteSeleccionadoDetalle.temperatura_celsius
@@ -5353,7 +5852,7 @@ export default function App() {
                 </strong>
               </div>
               <div>
-                <span className="text-[10px] text-slate-400 block">Seguridad (HU-036):</span>
+                <span className="text-[10px] text-slate-400 block">Seguridad:</span>
                 <strong
                   className={
                     reporteSeleccionadoDetalle.senalamiento_preventivo
@@ -5375,7 +5874,7 @@ export default function App() {
             {/* Actividades realizadas (HU-034) */}
             <div className="p-3 bg-white rounded-xl border border-slate-200 space-y-1">
               <span className="font-bold text-slate-800 block uppercase tracking-wider text-[10px]">
-                Actividades Realizadas (HU-034):
+                Actividades Realizadas:
               </span>
               <p className="text-slate-700 leading-relaxed">
                 {reporteSeleccionadoDetalle.actividades_realizadas}
@@ -5386,7 +5885,7 @@ export default function App() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="p-3 bg-blue-50/60 rounded-xl border border-blue-200 space-y-1">
                 <span className="font-bold text-blue-900 block text-[11px]">
-                  🛡️ Medidas de Seguridad (HU-036)
+                  🛡️ Medidas de Seguridad
                 </span>
                 <p className="text-slate-600 text-[11px]">
                   {reporteSeleccionadoDetalle.condiciones_seguridad || 'Medidas estándar de seguridad aplicadas.'}
@@ -5395,7 +5894,7 @@ export default function App() {
 
               <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-200 space-y-1">
                 <span className="font-bold text-emerald-900 block text-[11px]">
-                  👷 Cumplimiento de EPP (HU-037)
+                  👷 Cumplimiento de EPP
                 </span>
                 <p className="text-slate-600 text-[11px]">
                   {reporteSeleccionadoDetalle.observaciones_epp ||
@@ -5411,7 +5910,7 @@ export default function App() {
               reporteSeleccionadoDetalle.resumen_cuadrilla.length > 0 && (
                 <div className="space-y-1.5">
                   <span className="font-bold text-slate-800 block uppercase tracking-wider text-[10px]">
-                    Personal y Cuadrillas en Sitio (HU-038):
+                    Personal y Cuadrillas en Sitio:
                   </span>
                   <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {reporteSeleccionadoDetalle.resumen_cuadrilla.map((c, idx) => (
@@ -5438,7 +5937,7 @@ export default function App() {
               reporteSeleccionadoDetalle.maquinaria_sitio.length > 0 && (
                 <div className="space-y-1.5">
                   <span className="font-bold text-slate-800 block uppercase tracking-wider text-[10px]">
-                    Maquinaria y Equipo Empleado (HU-039):
+                    Maquinaria y Equipo Empleado:
                   </span>
                   <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {reporteSeleccionadoDetalle.maquinaria_sitio.map((m, idx) => (
@@ -5537,12 +6036,498 @@ export default function App() {
                 </div>
               )}
 
-            <div className="pt-3 border-t border-slate-100 flex justify-end">
+            {/* Problemas o Interferencias Registrados (HU-041) */}
+            {reporteSeleccionadoDetalle.incidencias &&
+              reporteSeleccionadoDetalle.incidencias.length > 0 && (
+                <div className="space-y-1.5">
+                  <span className="font-bold text-rose-900 block uppercase tracking-wider text-[10px]">
+                    ⚠️ Problemas e Interferencias Registrados ({reporteSeleccionadoDetalle.incidencias.length}):
+                  </span>
+                  <div className="space-y-2 bg-rose-50/50 p-2.5 rounded-xl border border-rose-200">
+                    {reporteSeleccionadoDetalle.incidencias.map((inc, idx) => (
+                      <div key={idx} className="bg-white p-2.5 rounded-lg border border-rose-200 space-y-1">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-800 uppercase">
+                            {inc.tipo}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+                              inc.estatus === 'Solucionado'
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                            }`}
+                          >
+                            {inc.estatus || 'Pendiente'}
+                          </span>
+                        </div>
+                        <p className="text-slate-800 font-semibold text-xs">
+                          {inc.descripcion}
+                        </p>
+                        <p className="text-slate-600 text-[11px]">
+                          <strong>Acción / Solución:</strong> {inc.acciones_a_seguir}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+            <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+              {reporteSeleccionadoDetalle.fotos && reporteSeleccionadoDetalle.fotos.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const o =
+                      (obrasList.length > 0 ? obrasList : myWorksList).find(
+                        (item) => item.id_obra === reporteSeleccionadoDetalle.id_obra,
+                      ) ||
+                      reporteSeleccionadoDetalle.obra ||
+                      ({
+                        id_obra: reporteSeleccionadoDetalle.id_obra,
+                        clave_obra: 'OBRA',
+                        nombre_obra: 'Obra',
+                      } as any);
+                    handleAbrirGaleria(
+                      o,
+                      reporteSeleccionadoDetalle.id_reporte,
+                      reporteSeleccionadoDetalle.fotos,
+                    );
+                  }}
+                  className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg text-xs flex items-center space-x-1.5 shadow-sm"
+                >
+                  <ImageIcon className="w-3.5 h-3.5" />
+                  <span>Ver Galería Fotográfica</span>
+                </button>
+              )}
               <button
                 onClick={() => setReporteSeleccionadoDetalle(null)}
-                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-lg text-xs"
+                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-lg text-xs ml-auto"
               >
                 Cerrar Detalle
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* SPRINT 7 - MODAL 4 (HU-046): GALERÍA FOTOGRÁFICA INTERACTIVA Y ZOOM       */}
+      {/* ========================================================================= */}
+      {isGaleriaModalOpen && (
+        <div
+          className="fixed inset-0 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 z-[80]"
+          style={{ zIndex: 80 }}
+        >
+          <div className="bg-slate-900 text-white rounded-2xl max-w-5xl w-full p-5 shadow-2xl border border-slate-700 flex flex-col max-h-[95vh] overflow-hidden">
+            {/* Header de Galería */}
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div className="flex items-center space-x-2">
+                <div className="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center">
+                  <ImageIcon className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white flex items-center">
+                    {galeriaTitulo}
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    Inspección visual y evidencia fotográfica fehaciente (Arts. 122 a 126 RLOPSRM)
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center space-x-2">
+                {/* Controles de Zoom */}
+                <div className="flex items-center bg-slate-800 rounded-lg p-1 border border-slate-700 space-x-1">
+                  <button
+                    onClick={() => setZoomNivel((prev) => (prev > 1 ? (prev === 2 ? 1.5 : 1) : 1))}
+                    title="Alejar (Zoom Out)"
+                    className="p-1 text-slate-300 hover:text-white rounded"
+                  >
+                    <ZoomOut className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => setZoomNivel(1)}
+                    className={`px-2 py-0.5 text-[10px] font-bold rounded ${zoomNivel === 1 ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:text-white'}`}
+                  >
+                    1x
+                  </button>
+                  <button
+                    onClick={() => setZoomNivel(1.5)}
+                    className={`px-2 py-0.5 text-[10px] font-bold rounded ${zoomNivel === 1.5 ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:text-white'}`}
+                  >
+                    1.5x
+                  </button>
+                  <button
+                    onClick={() => setZoomNivel(2)}
+                    className={`px-2 py-0.5 text-[10px] font-bold rounded ${zoomNivel === 2 ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:text-white'}`}
+                  >
+                    2x
+                  </button>
+                  <button
+                    onClick={() => setZoomNivel((prev) => (prev < 2 ? (prev === 1 ? 1.5 : 2) : 2))}
+                    title="Acercar (Zoom In)"
+                    className="p-1 text-slate-300 hover:text-white rounded"
+                  >
+                    <ZoomIn className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <button
+                  onClick={() => setIsGaleriaModalOpen(false)}
+                  className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Contenedor Principal de la Imagen */}
+            <div className="flex-1 my-3 flex flex-col items-center justify-center min-h-[350px] max-h-[55vh] relative overflow-hidden bg-slate-950 rounded-xl border border-slate-800">
+              {loadingGaleria ? (
+                <div className="text-center py-12 text-slate-400">
+                  <div className="w-8 h-8 border-3 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                  <p className="text-xs">Cargando fotografías de la obra...</p>
+                </div>
+              ) : galeriaFotos.length === 0 ? (
+                <div className="text-center py-12 text-slate-400 space-y-2">
+                  <ImageIcon className="w-12 h-12 mx-auto text-slate-600" />
+                  <p className="text-xs font-semibold">No se encontraron fotografías registradas para esta consulta.</p>
+                </div>
+              ) : (
+                <>
+                  <div className="w-full h-full flex items-center justify-center overflow-auto p-2">
+                    <img
+                      src={galeriaFotos[fotoActivaIndex]?.url_archivo}
+                      alt={galeriaFotos[fotoActivaIndex]?.descripcion_foto || `Fotografía ${fotoActivaIndex + 1}`}
+                      style={{
+                        transform: `scale(${zoomNivel})`,
+                        transition: 'transform 0.2s ease-in-out',
+                      }}
+                      className="max-h-[50vh] max-w-full object-contain rounded-lg shadow-xl"
+                    />
+                  </div>
+
+                  {/* Flechas de Navegación */}
+                  {galeriaFotos.length > 1 && (
+                    <>
+                      <button
+                        onClick={() =>
+                          setFotoActivaIndex((prev) => (prev > 0 ? prev - 1 : galeriaFotos.length - 1))
+                        }
+                        className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-slate-900/80 hover:bg-slate-800 text-white border border-slate-700 shadow-lg"
+                      >
+                        <ChevronLeft className="w-5 h-5" />
+                      </button>
+                      <button
+                        onClick={() =>
+                          setFotoActivaIndex((prev) => (prev < galeriaFotos.length - 1 ? prev + 1 : 0))
+                        }
+                        className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-slate-900/80 hover:bg-slate-800 text-white border border-slate-700 shadow-lg"
+                      >
+                        <ChevronRight className="w-5 h-5" />
+                      </button>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Metadatos de la Fotografía Activa */}
+            {galeriaFotos.length > 0 && galeriaFotos[fotoActivaIndex] && (
+              <div className="p-3 bg-slate-800/80 rounded-xl border border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <div>
+                  <div className="flex items-center space-x-2">
+                    <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-indigo-600 text-white">
+                      Foto {fotoActivaIndex + 1} de {galeriaFotos.length}
+                    </span>
+                    {galeriaFotos[fotoActivaIndex].fecha_reporte && (
+                      <span className="font-mono text-slate-300 text-[11px]">
+                        Fecha: {galeriaFotos[fotoActivaIndex].fecha_reporte}
+                      </span>
+                    )}
+                    {galeriaFotos[fotoActivaIndex].avance_fisico_acumulado !== undefined && (
+                      <span className="text-emerald-400 font-bold font-mono text-[11px]">
+                        Avance: {galeriaFotos[fotoActivaIndex].avance_fisico_acumulado}%
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-slate-200 mt-1 font-medium">
+                    {galeriaFotos[fotoActivaIndex].descripcion_foto || 'Sin descripción técnica asignada'}
+                  </p>
+                </div>
+                <a
+                  href={galeriaFotos[fotoActivaIndex].url_archivo}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition inline-flex items-center space-x-1 self-start sm:self-auto"
+                >
+                  <span>Abrir Original</span>
+                </a>
+              </div>
+            )}
+
+            {/* Barra de Miniaturas Inferior */}
+            {galeriaFotos.length > 1 && (
+              <div className="mt-3 flex items-center space-x-2 overflow-x-auto pb-1 pt-1">
+                {galeriaFotos.map((f, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => {
+                      setFotoActivaIndex(idx);
+                      setZoomNivel(1);
+                    }}
+                    className={`w-16 h-12 rounded-lg overflow-hidden border-2 flex-shrink-0 transition ${
+                      fotoActivaIndex === idx
+                        ? 'border-indigo-500 ring-2 ring-indigo-500/40 opacity-100 scale-105'
+                        : 'border-slate-700 opacity-60 hover:opacity-100'
+                    }`}
+                  >
+                    <img
+                      src={f.url_archivo}
+                      alt={`Miniatura ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* SPRINT 7 - MODAL 5 (HU-042 / HU-043): HISTÓRICO DE AVANCE FÍSICO ACUMULADO */}
+      {/* ========================================================================= */}
+      {isHistoricoModalOpen && (
+        <div
+          className="fixed inset-0 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 z-[80]"
+          style={{ zIndex: 80 }}
+        >
+          <div className="bg-white rounded-2xl max-w-4xl w-full p-6 shadow-2xl border border-slate-200 overflow-y-auto max-h-[92vh] space-y-4 text-xs">
+            {/* Header */}
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-2">
+                <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                  <TrendingUp className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 flex items-center">
+                    Histórico de Avance Físico Acumulado
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {selectedObraForBitacora?.clave_obra} — {selectedObraForBitacora?.nombre_obra}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsHistoricoModalOpen(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {loadingHistorico ? (
+              <div className="text-center py-16 text-slate-400">
+                <div className="w-8 h-8 border-3 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                <p className="text-xs">Cargando evolución histórica de avance...</p>
+              </div>
+            ) : !historicoAvanceData || historicoAvanceData.historico.length === 0 ? (
+              <div className="text-center py-12 bg-slate-50 rounded-2xl border border-dashed border-slate-300 p-8 space-y-2">
+                <TrendingUp className="w-12 h-12 text-slate-300 mx-auto" />
+                <h4 className="font-bold text-slate-800 text-sm">Sin reportes registrados</h4>
+                <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  Aún no se han capturado reportes diarios de supervisión para esta obra.
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Resumen Superior */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-emerald-50/60 p-4 rounded-xl border border-emerald-200">
+                  <div>
+                    <span className="text-[10px] text-slate-500 uppercase font-bold block">Avance Actual Acumulado</span>
+                    <strong className="text-2xl font-bold font-mono text-emerald-800">
+                      {historicoAvanceData.avance_actual}%
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-500 uppercase font-bold block">Jornadas Reportadas</span>
+                    <strong className="text-2xl font-bold font-mono text-slate-800">
+                      {historicoAvanceData.total_reportes} días
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-500 uppercase font-bold block">Regla Monotónica</span>
+                    <span className="inline-flex items-center text-xs font-bold text-emerald-700 bg-white px-2.5 py-1 rounded-md border border-emerald-300 mt-1">
+                      <CheckCircle className="w-3.5 h-3.5 mr-1 text-emerald-600" />
+                      Avance_t &ge; Avance_t-1 (Validada)
+                    </span>
+                  </div>
+                </div>
+
+                {/* Barra de Progreso Visual */}
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs text-slate-600 font-semibold">
+                    <span>Progreso Total de la Obra</span>
+                    <span className="font-mono text-emerald-700">{historicoAvanceData.avance_actual}% / 100%</span>
+                  </div>
+                  <div className="w-full bg-slate-200 rounded-full h-3 overflow-hidden">
+                    <div
+                      className="bg-emerald-600 h-3 rounded-full transition-all duration-500"
+                      style={{ width: `${Math.min(100, Math.max(0, historicoAvanceData.avance_actual))}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* Tabla Cronológica */}
+                <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                      <tr>
+                        <th className="py-2.5 px-3">Fecha Reporte</th>
+                        <th className="py-2.5 px-3">Reporte #</th>
+                        <th className="py-2.5 px-3">Avance Acumulado</th>
+                        <th className="py-2.5 px-3">Incremento Diario (&Delta;%)</th>
+                        <th className="py-2.5 px-3">Clima</th>
+                        <th className="py-2.5 px-3">Supervisor</th>
+                        <th className="py-2.5 px-3 text-right">Evidencias</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {historicoAvanceData.historico.map((h: any, idx: number) => (
+                        <tr key={idx} className="hover:bg-slate-50/70 transition">
+                          <td className="py-2.5 px-3 font-mono font-semibold text-slate-800">{h.fecha_reporte}</td>
+                          <td className="py-2.5 px-3 font-mono text-slate-500">#{h.id_reporte}</td>
+                          <td className="py-2.5 px-3 font-mono font-bold text-emerald-700">{h.avance_fisico_acumulado}%</td>
+                          <td className="py-2.5 px-3 font-mono font-semibold text-indigo-700">+{h.incremento_diario}%</td>
+                          <td className="py-2.5 px-3 text-slate-700">{h.clima}</td>
+                          <td className="py-2.5 px-3 text-slate-600">{h.supervisor}</td>
+                          <td className="py-2.5 px-3 text-right font-mono text-slate-500">
+                            {h.cantidad_fotos} fotos / {h.cantidad_incidencias} inc.
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+
+            <div className="pt-3 border-t border-slate-100 flex justify-end">
+              <button
+                onClick={() => setIsHistoricoModalOpen(false)}
+                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-lg text-xs"
+              >
+                Cerrar Histórico
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* SPRINT 7 - MODAL 6 (HU-041): INCIDENCIAS E INTERFERENCIAS DE LA OBRA       */}
+      {/* ========================================================================= */}
+      {isIncidenciasObraModalOpen && (
+        <div
+          className="fixed inset-0 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 z-[80]"
+          style={{ zIndex: 80 }}
+        >
+          <div className="bg-white rounded-2xl max-w-4xl w-full p-6 shadow-2xl border border-slate-200 overflow-y-auto max-h-[92vh] space-y-4 text-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-2">
+                <div className="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 flex items-center">
+                    Problemas e Interferencias en Obra
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {selectedObraForBitacora?.clave_obra} — {selectedObraForBitacora?.nombre_obra}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsIncidenciasObraModalOpen(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {loadingIncidenciasObra ? (
+              <div className="text-center py-16 text-slate-400">
+                <div className="w-8 h-8 border-3 border-rose-600 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                <p className="text-xs">Consultando incidencias de la obra...</p>
+              </div>
+            ) : incidenciasObraLista.length === 0 ? (
+              <div className="text-center py-12 bg-slate-50 rounded-2xl border border-dashed border-slate-300 p-8 space-y-2">
+                <CheckCircle className="w-12 h-12 text-emerald-400 mx-auto" />
+                <h4 className="font-bold text-slate-800 text-sm">Sin incidencias registradas</h4>
+                <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  No se han asentado interferencias ni problemáticas técnicas en esta obra.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {incidenciasObraLista.map((inc) => (
+                  <div
+                    key={inc.id_incidencia}
+                    className="p-3.5 rounded-xl border border-slate-200 bg-white hover:border-rose-300 transition shadow-xs space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200 uppercase">
+                          {inc.tipo}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+                            inc.estatus === 'Solucionado'
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                          }`}
+                        >
+                          {inc.estatus}
+                        </span>
+                        <span className="text-[11px] text-slate-500 font-mono">
+                          Reporte #{inc.id_reporte} — {inc.fecha_reporte}
+                        </span>
+                      </div>
+
+                      {inc.estatus !== 'Solucionado' &&
+                        (currentUser?.rol?.nombre_rol === 'SUPERVISOR' ||
+                          currentUser?.rol?.nombre_rol === 'RESIDENTE' ||
+                          currentUser?.rol?.nombre_rol === 'ADMINISTRADOR') && (
+                          <button
+                            onClick={() => handleResolverIncidencia(inc.id_incidencia)}
+                            className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-xs transition shadow-xs"
+                          >
+                            Marcar como Solucionado
+                          </button>
+                        )}
+                    </div>
+
+                    <p className="text-xs text-slate-800 font-medium">
+                      <strong>Descripción:</strong> {inc.descripcion}
+                    </p>
+                    <p className="text-xs text-slate-600">
+                      <strong>Acciones a seguir / Mitigación:</strong> {inc.acciones_a_seguir}
+                    </p>
+                    {inc.fecha_solucion && (
+                      <p className="text-[11px] text-emerald-700 font-semibold">
+                        ✓ Solucionado el {inc.fecha_solucion}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="pt-3 border-t border-slate-100 flex justify-end">
+              <button
+                onClick={() => setIsIncidenciasObraModalOpen(false)}
+                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-lg text-xs"
+              >
+                Cerrar Incidencias
               </button>
             </div>
           </div>
@@ -5635,7 +6620,7 @@ export default function App() {
                 }`}
               >
                 <FileCheck className="w-4 h-4" />
-                <span>Convenios de Volumen (HU-029)</span>
+                <span>Convenios de Volumen</span>
                 {conveniosLista.length > 0 && (
                   <span className="ml-1.5 px-1.5 py-0.2 bg-emerald-500/20 text-emerald-300 rounded-full text-[10px]">
                     {conveniosLista.length}
@@ -5651,7 +6636,7 @@ export default function App() {
                 }`}
               >
                 <History className="w-4 h-4" />
-                <span>Auditoría e Historial (HU-030 a HU-033)</span>
+                <span>Auditoría e Historial</span>
                 {historialLista.length > 0 && (
                   <span className="ml-1.5 px-1.5 py-0.2 bg-purple-500/20 text-purple-300 rounded-full text-[10px]">
                     {historialLista.length}
@@ -5770,7 +6755,7 @@ export default function App() {
                           <div className="flex-1">
                             <div className="flex items-center justify-between">
                               <span className="font-bold uppercase tracking-wider text-blue-950 text-xs">
-                                HU-027: Catálogo Modificado Versión {catalogoActual.version}
+                                Catálogo Modificado Versión {catalogoActual.version}
                               </span>
                               <span className="font-mono text-[11px] text-blue-700">
                                 Derivado del Catálogo Original (Inalterado)
@@ -5779,7 +6764,7 @@ export default function App() {
                             <p className="mt-1 leading-relaxed text-blue-800">
                               {catalogoActual.descripcion ||
                                 'Catálogo modificado para registrar cambios de cantidades autorizados para la obra conforme al marco legal LOPSRM.'}
-                              {' '}Cada ajuste de volumen queda registrado con usuario responsable (HU-030) y timestamp automático (HU-031).
+                              {' '}Cada ajuste de volumen queda registrado con usuario responsable y fecha/hora automática.
                             </p>
                           </div>
                         </div>
@@ -5790,7 +6775,7 @@ export default function App() {
                           </div>
                           <div className="flex-1">
                             <span className="font-bold uppercase tracking-wider text-purple-950 text-xs block">
-                              HU-028: Catálogo de Conceptos Extraordinarios
+                              Catálogo de Conceptos Extraordinarios
                             </span>
                             <p className="mt-1 leading-relaxed text-purple-800">
                               Concentrado formal de trabajos no contemplados en el catálogo original del contrato.
@@ -5806,7 +6791,7 @@ export default function App() {
                           <div className="flex-1">
                             <div className="flex items-center justify-between">
                               <span className="font-bold uppercase tracking-wider text-rose-950 text-xs">
-                                HU-019 / Art. 59 LOPSRM: Catálogo Original Inmutable y Bloqueado
+                                Art. 59 LOPSRM: Catálogo Original Inmutable y Bloqueado
                               </span>
                               <span className="font-mono text-[11px] text-rose-700">
                                 Bloqueado el: {catalogoActual.fecha_bloqueo ? new Date(catalogoActual.fecha_bloqueo).toLocaleString('es-MX') : 'Fecha no registrada'}
@@ -5814,7 +6799,7 @@ export default function App() {
                             </div>
                             <p className="mt-1 leading-relaxed text-rose-800">
                               El catálogo original ha sido finalizado y bloqueado para salvaguardar la propuesta económica
-                              original del contrato. Los intentos de modificación directa son rechazados. Para realizar ajustes de volúmenes, utilice el botón <strong>Crear Catálogo Modificado (HU-027)</strong>.
+                              original del contrato. Los intentos de modificación directa son rechazados. Para realizar ajustes de volúmenes, utilice el botón <strong>Crear Catálogo Modificado</strong>.
                             </p>
                           </div>
                         </div>
@@ -5828,9 +6813,9 @@ export default function App() {
                               Captura y Estructuración del Catálogo de Conceptos (Borrador)
                             </span>
                             <p className="mt-1 leading-relaxed text-amber-800">
-                              Como Superintendente, registre las <strong>Partidas</strong> (HU-014), <strong>Subpartidas</strong> (HU-015)
-                              y capture los <strong>Conceptos de Trabajo</strong> con su ID único y matriz de precios unitarios (HU-016 y HU-017).
-                              Al concluir la captura, utilice la opción de <strong>Bloqueo</strong> (HU-018) para formalizar la inmutabilidad legal.
+                              Como Superintendente, registre las <strong>Partidas</strong>, <strong>Subpartidas</strong>
+                              y capture los <strong>Conceptos de Trabajo</strong> con su ID único y matriz de precios unitarios.
+                              Al concluir la captura, utilice la opción de <strong>Bloqueo</strong> para formalizar la inmutabilidad legal.
                             </p>
                           </div>
                         </div>
@@ -5854,7 +6839,7 @@ export default function App() {
                             Partidas Estructuradas
                           </span>
                           <div className="text-xl font-bold text-slate-800 mt-1">{totalPartidas}</div>
-                          <span className="text-[11px] text-slate-500">Agrupaciones de obra (HU-014)</span>
+                          <span className="text-[11px] text-slate-500">Agrupaciones de obra</span>
                         </div>
 
                         <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
@@ -5862,7 +6847,7 @@ export default function App() {
                             Conceptos Registrados
                           </span>
                           <div className="text-xl font-bold text-slate-800 mt-1">{totalConceptos}</div>
-                          <span className="text-[11px] text-slate-500">Con ID único asignado (HU-016)</span>
+                          <span className="text-[11px] text-slate-500">Con ID único asignado</span>
                         </div>
 
                         <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
@@ -5901,12 +6886,12 @@ export default function App() {
                         className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition flex items-center space-x-1.5 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
                         title={
                           catalogoActual.estatus_aprobacion === 'BLOQUEADO'
-                            ? 'Catálogo bloqueado — no se pueden agregar partidas (HU-019)'
-                            : 'HU-014: Registrar nueva partida'
+                            ? 'Catálogo bloqueado — no se pueden agregar partidas'
+                            : 'Registrar nueva partida'
                         }
                       >
                         <Layers className="w-3.5 h-3.5" />
-                        <span>+ Registrar Partida (HU-014)</span>
+                        <span>+ Registrar Partida</span>
                       </button>
 
                       <button
@@ -5919,14 +6904,14 @@ export default function App() {
                         className="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition flex items-center space-x-1.5 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
                         title={
                           catalogoActual.estatus_aprobacion === 'BLOQUEADO'
-                            ? 'Catálogo bloqueado — no se pueden agregar subpartidas (HU-019)'
+                            ? 'Catálogo bloqueado — no se pueden agregar subpartidas'
                             : !catalogoActual.partidas?.length
                             ? 'Primero registre al menos una partida'
-                            : 'HU-015: Registrar subpartida dentro de una partida'
+                            : 'Registrar subpartida dentro de una partida'
                         }
                       >
                         <PlusCircle className="w-3.5 h-3.5" />
-                        <span>+ Registrar Subpartida (HU-015)</span>
+                        <span>+ Registrar Subpartida</span>
                       </button>
 
                       <button
@@ -5945,14 +6930,14 @@ export default function App() {
                         className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center space-x-1.5 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
                         title={
                           catalogoActual.estatus_aprobacion === 'BLOQUEADO'
-                            ? 'Catálogo bloqueado — no se pueden capturar conceptos (HU-019)'
+                            ? 'Catálogo bloqueado — no se pueden capturar conceptos'
                             : !catalogoActual.partidas?.length
                             ? 'Primero registre al menos una partida'
-                            : 'HU-016 y HU-017: Capturar concepto con ID único'
+                            : 'Capturar concepto con ID único'
                         }
                       >
                         <Hash className="w-3.5 h-3.5" />
-                        <span>+ Capturar Concepto (HU-016/017)</span>
+                        <span>+ Capturar Concepto</span>
                       </button>
 
                       {/* HU-028: Registrar concepto extraordinario */}
@@ -5963,10 +6948,10 @@ export default function App() {
                           setIsExtraordinarioModalOpen(true);
                         }}
                         className="px-3.5 py-2 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-xs font-semibold transition flex items-center space-x-1.5 shadow-sm"
-                        title="HU-028: Registrar conceptos extraordinarios para incorporar trabajos no contemplados en el original"
+                        title="Registrar conceptos extraordinarios para incorporar trabajos no contemplados en el original"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
-                        <span>+ Concepto Extraordinario (HU-028)</span>
+                        <span>+ Concepto Extraordinario</span>
                       </button>
 
                       {/* HU-027: Crear catálogo modificado a partir del original */}
@@ -5979,10 +6964,10 @@ export default function App() {
                             setIsCatalogoModificadoModalOpen(true);
                           }}
                           className="px-3.5 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition flex items-center space-x-1.5 shadow-sm"
-                          title="HU-027: Crear catálogo modificado a partir del original para registrar cambios de cantidades autorizados"
+                          title="Crear catálogo modificado a partir del original para registrar cambios de cantidades autorizados"
                         >
                           <ArrowRightLeft className="w-3.5 h-3.5" />
-                          <span>+ Crear Catálogo Modificado (HU-027)</span>
+                          <span>+ Crear Catálogo Modificado</span>
                         </button>
                       )}
                     </div>
@@ -5992,10 +6977,10 @@ export default function App() {
                         <button
                           onClick={() => setIsBloquearModalOpen(true)}
                           className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition flex items-center space-x-1.5 shadow-sm"
-                          title="HU-018: Finalizar y bloquear catálogo original"
+                          title="Finalizar y bloquear catálogo original"
                         >
                           <Lock className="w-3.5 h-3.5" />
-                          <span>Bloquear Catálogo Original (HU-018)</span>
+                          <span>Bloquear Catálogo Original</span>
                         </button>
                       )}
                     </div>
@@ -6057,7 +7042,7 @@ export default function App() {
                             {subpartidasPartida.length > 0 && (
                               <div className="bg-slate-50/50 px-4 py-2 border-b border-slate-100 flex flex-wrap gap-2 text-xs">
                                 <span className="text-slate-400 font-semibold uppercase text-[10px] self-center">
-                                  Subpartidas asociadas (HU-015):
+                                  Subpartidas asociadas:
                                 </span>
                                 {subpartidasPartida.map((sub) => (
                                   <span
@@ -6081,8 +7066,8 @@ export default function App() {
                                 <table className="w-full text-left text-xs">
                                   <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider text-[10px] border-b border-slate-200">
                                     <tr>
-                                      <th className="py-2.5 px-4 font-semibold">ID / Clave (HU-016)</th>
-                                      <th className="py-2.5 px-4 font-semibold">Descripción del Concepto (HU-017)</th>
+                                      <th className="py-2.5 px-4 font-semibold">ID / Clave</th>
+                                      <th className="py-2.5 px-4 font-semibold">Descripción del Concepto</th>
                                       <th className="py-2.5 px-3 font-semibold text-center">Unidad</th>
                                       <th className="py-2.5 px-3 font-semibold text-right">Cantidad</th>
                                       <th className="py-2.5 px-3 font-semibold text-right">P.U. ($)</th>
@@ -6145,7 +7130,7 @@ export default function App() {
                                                     setIsModificarVolumenModalOpen(true);
                                                   }}
                                                   className="px-2 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 font-semibold text-[10px] transition inline-flex items-center space-x-1 shadow-xs"
-                                                  title="Modificar volumen autorizado (HU-030/031)"
+                                                  title="Modificar volumen autorizado"
                                                 >
                                                   <ArrowRightLeft className="w-3 h-3" />
                                                   <span>Modificar Volumen</span>
@@ -6189,7 +7174,7 @@ export default function App() {
                     <div>
                       <h4 className="font-bold text-slate-900 text-sm flex items-center">
                         <FileCheck className="w-4 h-4 text-emerald-600 mr-2" />
-                        Convenios Modificatorios de Volumen y Plazo (Art. 59 LOPSRM / HU-029)
+                        Convenios Modificatorios de Volumen y Plazo (Art. 59 LOPSRM)
                       </h4>
                       <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                         Registro formal de convenios para mantener actualizada la información legal y técnica de la obra.
@@ -6209,7 +7194,7 @@ export default function App() {
                       className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center space-x-1.5 shadow-sm whitespace-nowrap self-start sm:self-auto"
                     >
                       <PlusCircle className="w-3.5 h-3.5" />
-                      <span>+ Registrar Convenio de Volumen (HU-029)</span>
+                      <span>+ Registrar Convenio de Volumen</span>
                     </button>
                   </div>
 
@@ -6300,7 +7285,7 @@ export default function App() {
                     <div className="flex-1">
                       <div className="flex items-center justify-between">
                         <span className="font-bold uppercase tracking-wider text-purple-950 text-xs">
-                          HU-030 a HU-033: Trazabilidad Pericial e Historial Inmutable de Modificaciones
+                          Trazabilidad Pericial e Historial Inmutable de Modificaciones
                         </span>
                         <span className="font-mono text-[11px] text-purple-700">
                           {historialLista.length} eventos registrados
@@ -6308,8 +7293,8 @@ export default function App() {
                       </div>
                       <p className="mt-1 leading-relaxed text-purple-800">
                         Cada modificación realizada en los conceptos de obra registra de forma obligatoria el{' '}
-                        <strong>usuario responsable (HU-030)</strong>, el <strong>timestamp automático del servidor (HU-031)</strong>{' '}
-                        y conserva su <strong>trazabilidad histórica inalterable (HU-033)</strong> para fines de fiscalización y rendición de cuentas.
+                        <strong>usuario responsable</strong>, la <strong>fecha y hora automática del servidor</strong>{' '}
+                        y conserva su <strong>trazabilidad histórica inalterable</strong> para fines de fiscalización y rendición de cuentas.
                       </p>
                     </div>
                   </div>
@@ -6370,12 +7355,12 @@ export default function App() {
                         <table className="w-full text-left text-xs">
                           <thead className="bg-slate-100 text-slate-600 uppercase tracking-wider text-[10px] border-b border-slate-200">
                             <tr>
-                              <th className="py-2.5 px-4 font-semibold">Fecha y Hora (HU-031)</th>
-                              <th className="py-2.5 px-4 font-semibold">Usuario Responsable (HU-030)</th>
+                              <th className="py-2.5 px-4 font-semibold">Fecha y Hora</th>
+                              <th className="py-2.5 px-4 font-semibold">Usuario Responsable</th>
                               <th className="py-2.5 px-3 font-semibold">Concepto / Clave</th>
                               <th className="py-2.5 px-3 font-semibold">Evento / Campo</th>
                               <th className="py-2.5 px-4 font-semibold">Valor Anterior → Nuevo</th>
-                              <th className="py-2.5 px-4 font-semibold">Justificación Técnica (HU-033)</th>
+                              <th className="py-2.5 px-4 font-semibold">Justificación Técnica</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
@@ -6669,6 +7654,7 @@ export default function App() {
           </div>
         </div>
       )}
+
     </div>
   );
 }

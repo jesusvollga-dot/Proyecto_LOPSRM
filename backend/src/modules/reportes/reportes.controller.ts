@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
   Body,
   Param,
   Query,
@@ -24,6 +25,7 @@ import {
 import { ReportesService } from './reportes.service.js';
 import { CreateReporteDiarioDto } from './dto/create-reporte-diario.dto.js';
 import { FilterReportesDto } from './dto/filter-reportes.dto.js';
+import { UpdateIncidenciaDto } from './dto/update-incidencia.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
@@ -188,5 +190,73 @@ export class ReportesController {
   @ApiResponse({ status: 404, description: 'Reporte no encontrado' })
   async obtenerPorId(@Param('id', ParseIntPipe) id: number) {
     return this.reportesService.obtenerReportePorId(id);
+  }
+
+  @Get('obra/:idObra/historico-avance')
+  @Roles(
+    RoleEnum.SUPERVISOR,
+    RoleEnum.RESIDENTE,
+    RoleEnum.ADMINISTRADOR,
+    RoleEnum.DIRECTOR,
+  )
+  @ApiOperation({
+    summary: 'Consultar histórico de avance físico acumulado de una obra (HU-042, HU-043)',
+  })
+  @ApiParam({ name: 'idObra', description: 'ID de la obra' })
+  async obtenerHistoricoAvance(@Param('idObra', ParseIntPipe) idObra: number) {
+    return this.reportesService.obtenerHistoricoAvance(idObra);
+  }
+
+  @Get('obra/:idObra/incidencias')
+  @Roles(
+    RoleEnum.SUPERVISOR,
+    RoleEnum.RESIDENTE,
+    RoleEnum.ADMINISTRADOR,
+    RoleEnum.DIRECTOR,
+  )
+  @ApiOperation({
+    summary: 'Consultar problemas e interferencias de la obra (HU-041)',
+  })
+  @ApiParam({ name: 'idObra', description: 'ID de la obra' })
+  async obtenerIncidenciasObra(@Param('idObra', ParseIntPipe) idObra: number) {
+    return this.reportesService.obtenerIncidenciasObra(idObra);
+  }
+
+  @Patch('incidencias/:id')
+  @Roles(
+    RoleEnum.SUPERVISOR,
+    RoleEnum.RESIDENTE,
+    RoleEnum.ADMINISTRADOR,
+  )
+  @ApiOperation({
+    summary: 'Actualizar estatus o solución de una incidencia (HU-041)',
+  })
+  @ApiParam({ name: 'id', description: 'ID de la incidencia' })
+  async resolverIncidencia(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateIncidenciaDto,
+  ) {
+    return this.reportesService.resolverIncidencia(id, dto);
+  }
+
+  @Get('obra/:idObra/galeria')
+  @Roles(
+    RoleEnum.SUPERVISOR,
+    RoleEnum.RESIDENTE,
+    RoleEnum.ADMINISTRADOR,
+    RoleEnum.DIRECTOR,
+  )
+  @ApiOperation({
+    summary: 'Visualizar galería fotográfica de avance de la obra (HU-046)',
+  })
+  @ApiParam({ name: 'idObra', description: 'ID de la obra' })
+  async obtenerGaleriaObra(
+    @Param('idObra', ParseIntPipe) idObra: number,
+    @Query('id_reporte') idReporte?: number,
+  ) {
+    return this.reportesService.obtenerGaleriaObra(
+      idObra,
+      idReporte ? Number(idReporte) : undefined,
+    );
   }
 }

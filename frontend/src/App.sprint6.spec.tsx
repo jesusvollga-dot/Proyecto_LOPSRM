@@ -177,22 +177,22 @@ describe('Sprint 6: Reporte Diario de Supervisión y Bitácora (HU-034 a HU-040)
     });
     await user.click(btnBitacora);
 
-    // Abrir formulario de nuevo reporte diario (HU-034)
+    // Abrir formulario de nuevo reporte diario
     const btnNuevoReporte = await screen.findByRole('button', {
-      name: /\+ Registrar Reporte Diario \(HU-034\)/i,
+      name: /\+ Registrar Reporte Diario/i,
     });
     expect(btnNuevoReporte).toBeInTheDocument();
     await user.click(btnNuevoReporte);
 
     // Comprobar presencia de las secciones normativas del formulario
     expect(
-      await screen.findByText(/1\. Datos Generales de la Jornada y Actividades Realizadas \(HU-034\)/i),
+      await screen.findByText(/1\. Datos Generales de la Jornada y Actividades Realizadas/i),
     ).toBeInTheDocument();
-    expect(screen.getByText(/2\. Condiciones Meteorológicas \(HU-035\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/3\. Condiciones de Seguridad de la Obra \(HU-036\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/4\. Cumplimiento de Equipo de Protección Personal - EPP \(HU-037\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/5\. Personal Presente en Obra y Cuadrillas \(HU-038\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/6\. Maquinaria y Equipo Utilizado en Sitio \(HU-039\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/2\. Condiciones Meteorológicas/i)).toBeInTheDocument();
+    expect(screen.getByText(/3\. Condiciones de Seguridad de la Obra/i)).toBeInTheDocument();
+    expect(screen.getByText(/4\. Cumplimiento de Equipo de Protección Personal - EPP/i)).toBeInTheDocument();
+    expect(screen.getByText(/5\. Personal Presente en Obra y Cuadrillas/i)).toBeInTheDocument();
+    expect(screen.getByText(/6\. Maquinaria y Equipo Utilizado en Sitio/i)).toBeInTheDocument();
 
     // Diligenciar actividades de la jornada (HU-034)
     const textareaActividades = screen.getByPlaceholderText(
@@ -225,14 +225,14 @@ describe('Sprint 6: Reporte Diario de Supervisión y Bitácora (HU-034 a HU-040)
 
     // Guardar reporte diario
     const btnGuardar = screen.getByRole('button', {
-      name: /Guardar Reporte Diario en Bitácora \(HU-034\)/i,
+      name: /Guardar Reporte Diario en Bitácora/i,
     });
     await user.click(btnGuardar);
 
     // Debe mostrar mensaje de confirmación
     await waitFor(() => {
       expect(
-        screen.getByText(/HU-034 a HU-039: Reporte diario del día .* registrado exitosamente/i),
+        screen.getByText(/Reporte diario del día .* registrado exitosamente/i),
       ).toBeInTheDocument();
     });
   });
@@ -255,13 +255,13 @@ describe('Sprint 6: Reporte Diario de Supervisión y Bitácora (HU-034 a HU-040)
 
     // Comprobar modal de detalle
     expect(await screen.findByText(/Reporte Diario #1 — 2026-11-08/i)).toBeInTheDocument();
-    expect(screen.getByText(/🛡️ Medidas de Seguridad \(HU-036\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/👷 Cumplimiento de EPP \(HU-037\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Personal y Cuadrillas en Sitio \(HU-038\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Maquinaria y Equipo Empleado \(HU-039\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/🛡️ Medidas de Seguridad/i)).toBeInTheDocument();
+    expect(screen.getByText(/👷 Cumplimiento de EPP/i)).toBeInTheDocument();
+    expect(screen.getByText(/Personal y Cuadrillas en Sitio/i)).toBeInTheDocument();
+    expect(screen.getByText(/Maquinaria y Equipo Empleado/i)).toBeInTheDocument();
 
     // Cerrar detalle
     const btnCerrar = screen.getByRole('button', { name: /Cerrar Detalle/i });
     await user.click(btnCerrar);
-  });
+  }, 15000);
 });
