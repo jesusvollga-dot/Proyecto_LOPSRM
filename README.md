@@ -56,34 +56,84 @@ El sistema de software implementa un ciclo completo de **10 Sprints bajo el marc
 ### 🛠️ Puesta en Marcha y Ejecución de Pruebas (Para Todo el Equipo)
 
 #### Requisitos Previos
-- Node.js `>= 20.x` y npm `>= 10.x`
-- PostgreSQL `16` (para ejecución con persistencia; las pruebas unitarias e integración están aisladas con Vitest)
+- **Node.js** `>= 20.x` y **npm** `>= 10.x`
+- **PostgreSQL 16** (mediante **Docker**, recomendado en 1 comando, o instalado localmente)
 
-#### Backend (NestJS + TypeORM + PostgreSQL)
+#### 1. Clonar el repositorio
 ```bash
+git clone https://github.com/jesusvollga-dot/Proyecto_LOPSRM.git
+cd Proyecto_LOPSRM
+```
+
+#### 2. Inicializar la Base de Datos PostgreSQL
+El backend utiliza TypeORM con `synchronize: false`, por lo que las tablas y los 5 roles semilla deben cargarse desde `database/schema.sql`.
+
+* **Opción A — Con Docker (recomendado):**
+  ```bash
+  docker compose up -d
+  ```
+  *(Crea `lopsrm_db` en el puerto `5432` con usuario/contraseña `postgres` / `postgres` y ejecuta automáticamente `database/schema.sql` la primera vez).*
+
+* **Opción B — Con PostgreSQL instalado localmente:**
+  ```bash
+  createdb -U postgres lopsrm_db
+  psql -U postgres -d lopsrm_db -f database/schema.sql
+  ```
+
+#### 3. Configurar variables de entorno del Backend
+Copie `backend/.env.example` a `backend/.env` y ajuste sus credenciales locales si son distintas a `postgres` / `postgres`:
+```bash
+# Linux / macOS / Git Bash
+cp backend/.env.example backend/.env
+
+# Windows (PowerShell)
+Copy-Item backend\.env.example backend\.env
+```
+
+#### 4. Iniciar Backend y Frontend (en 2 terminales)
+
+* **Terminal 1 — Backend (NestJS + TypeORM en `http://localhost:3000`):**
+  ```bash
+  cd backend
+  npm install
+  npm run start:dev
+  ```
+  > Al iniciar por primera vez sobre la base con `schema.sql` cargado, el sistema crea automáticamente la carpeta `uploads/evidencias/` y el usuario **Administrador Maestro** inicial:
+  > - **Correo:** `admin@lopsrm.gob.mx`
+  > - **Contraseña:** `AdminLOPSRM2026!`
+  > - **Documentación Swagger:** `http://localhost:3000/api/docs`
+
+* **Terminal 2 — Frontend (React 19 + Vite en `http://localhost:5173`):**
+  ```bash
+  cd frontend
+  npm install
+  npm run dev
+  ```
+  Vite incluye proxy en `frontend/vite.config.ts` para redirigir `/api` y `/uploads` hacia `http://localhost:3000`. Abra `http://localhost:5173` en su navegador e inicie sesión con el Administrador Maestro para aprobar cuentas y crear las primeras obras.
+
+#### 5. Ejecución de Pruebas Automatizadas y Builds (No requieren Postgres activo)
+
+```bash
+# Backend: 111 pruebas unitarias (11 suites en Vitest) + compilación NestJS
 cd backend
-npm install
-npm run test     # 111 pruebas unitarias automatizadas en 11 suites (Vitest)
-npm run build    # Compilación TypeScript de producción
-npm run start:dev
+npm run test
+npm run build
+
+# Frontend: 36 pruebas de integración UI (7 suites en Vitest + RTL) + build Vite
+cd frontend
+npm run test
+npm run build
 ```
 
-#### Frontend (React 19 + Vite + Tailwind CSS)
-```bash
-cd frontend
-npm install
-npm run test     # 36 pruebas de integración UI en 7 suites (Vitest + RTL)
-npm run build    # Verificación estricta tsc -b + empaquetado Vite
-npm run dev
-```
+---
 
 Documentación completa y formal de cada sprint disponible en los directorios:
-- Sprint 1: [`01_Documentacion_Sprint_1/DOCUMENTO_ENTREGA_SPRINT_1.md`](file:///home/bby_jss/PROYECTO_LOPSRM/01_Documentacion_Sprint_1/DOCUMENTO_ENTREGA_SPRINT_1.md)
-- Sprint 3: [`03_Documentacion_Sprint_3/DOCUMENTO_ENTREGA_SPRINT_3.md`](file:///home/bby_jss/PROYECTO_LOPSRM/03_Documentacion_Sprint_3/DOCUMENTO_ENTREGA_SPRINT_3.md)
-- Sprint 5: [`05_Documentacion_Sprint_5/DOCUMENTO_ENTREGA_SPRINT_5.md`](file:///home/bby_jss/PROYECTO_LOPSRM/05_Documentacion_Sprint_5/DOCUMENTO_ENTREGA_SPRINT_5.md)
-- Sprint 6: [`06_Documentacion_Sprint_6/DOCUMENTO_ENTREGA_SPRINT_6.md`](file:///home/bby_jss/PROYECTO_LOPSRM/06_Documentacion_Sprint_6/DOCUMENTO_ENTREGA_SPRINT_6.md)
-- Sprint 7: [`07_Documentacion_Sprint_7/DOCUMENTO_ENTREGA_SPRINT_7.md`](file:///home/bby_jss/PROYECTO_LOPSRM/07_Documentacion_Sprint_7/DOCUMENTO_ENTREGA_SPRINT_7.md)
-- Sprint 8: [`08_Documentacion_Tecnica_Repositorio_Digital_y_PDF/DOCUMENTO_ENTREGA_REPOSITORIO_Y_PDF.md`](file:///home/bby_jss/PROYECTO_LOPSRM/08_Documentacion_Tecnica_Repositorio_Digital_y_PDF/DOCUMENTO_ENTREGA_REPOSITORIO_Y_PDF.md)
-- Sprint 9: [`09_Documentacion_Sprint_9/DOCUMENTO_ENTREGA_SPRINT_9.md`](file:///home/bby_jss/PROYECTO_LOPSRM/09_Documentacion_Sprint_9/DOCUMENTO_ENTREGA_SPRINT_9.md)
-- Sprint 10: [`10_Documentacion_Sprint_10/DOCUMENTO_ENTREGA_SPRINT_10.md`](file:///home/bby_jss/PROYECTO_LOPSRM/10_Documentacion_Sprint_10/DOCUMENTO_ENTREGA_SPRINT_10.md)
+- Sprint 1: [DOCUMENTO_ENTREGA_SPRINT_1.md](01_Documentacion_Sprint_1/DOCUMENTO_ENTREGA_SPRINT_1.md)
+- Sprint 3: [DOCUMENTO_ENTREGA_SPRINT_3.md](03_Documentacion_Sprint_3/DOCUMENTO_ENTREGA_SPRINT_3.md)
+- Sprint 5: [DOCUMENTO_ENTREGA_SPRINT_5.md](05_Documentacion_Sprint_5/DOCUMENTO_ENTREGA_SPRINT_5.md)
+- Sprint 6: [DOCUMENTO_ENTREGA_SPRINT_6.md](06_Documentacion_Sprint_6/DOCUMENTO_ENTREGA_SPRINT_6.md)
+- Sprint 7: [DOCUMENTO_ENTREGA_SPRINT_7.md](07_Documentacion_Sprint_7/DOCUMENTO_ENTREGA_SPRINT_7.md)
+- Sprint 8: [DOCUMENTO_ENTREGA_REPOSITORIO_Y_PDF.md](08_Documentacion_Tecnica_Repositorio_Digital_y_PDF/DOCUMENTO_ENTREGA_REPOSITORIO_Y_PDF.md)
+- Sprint 9: [DOCUMENTO_ENTREGA_SPRINT_9.md](09_Documentacion_Sprint_9/DOCUMENTO_ENTREGA_SPRINT_9.md)
+- Sprint 10: [DOCUMENTO_ENTREGA_SPRINT_10.md](10_Documentacion_Sprint_10/DOCUMENTO_ENTREGA_SPRINT_10.md)
 
